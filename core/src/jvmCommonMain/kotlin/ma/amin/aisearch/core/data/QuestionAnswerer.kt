@@ -16,6 +16,12 @@ sealed class Answer {
 class QuestionAnswerer(private val engine: RecordQueryEngine) {
 
   fun answer(question: ParsedQuestion, importIds: Set<Long> = emptySet(), pageSize: Int = 50): Answer {
+    // "police 14588 sidi kacem": the police number sits inside the meter number, per commune (see [Police]).
+    Police.parse(question.text)?.let { q ->
+      val rows = Police.find(engine, q, importIds)
+      val conds = listOf(Condition(ColumnRef.of(MeterField.METER), CondOp.CONTAINS, q.police))
+      return Answer.Records(question.copy(conditions = conds, intent = Intent.LIST), RecordPage(rows, rows.size, 0))
+    }
     val filter = RecordFilter(question.conditions, importIds)
     return when (question.intent) {
       Intent.COUNT -> {

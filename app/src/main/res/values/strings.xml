@@ -79,6 +79,8 @@
   <string name="field_address">Address</string>
   <string name="field_region">District</string>
   <string name="field_type">Type</string>
+  <string name="field_latitude">Latitude</string>
+  <string name="field_longitude">Longitude</string>
   <string name="record_details">Record details</string>
   <string name="more_fields">+%1$d more fields</string>
   <string name="source_line">File: %1$s · Sheet: %2$s · Row: %3$d</string>

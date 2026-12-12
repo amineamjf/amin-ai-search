@@ -97,6 +97,8 @@ fun fieldLabel(field: MeterField): String = stringResource(
     MeterField.ADDRESS -> R.string.field_address
     MeterField.REGION -> R.string.field_region
     MeterField.METER_TYPE -> R.string.field_type
+    MeterField.LATITUDE -> R.string.field_latitude
+    MeterField.LONGITUDE -> R.string.field_longitude
   },
 )
 

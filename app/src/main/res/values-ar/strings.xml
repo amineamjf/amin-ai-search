@@ -79,6 +79,8 @@
   <string name="field_address">العنوان</string>
   <string name="field_region">الحي</string>
   <string name="field_type">النوع</string>
+  <string name="field_latitude">خط العرض</string>
+  <string name="field_longitude">خط الطول</string>
   <string name="record_details">تفاصيل السجل</string>
   <string name="more_fields">+%1$d حقول أخرى</string>
   <string name="source_line">الملف: %1$s · الورقة: %2$s · الصف: %3$d</string>

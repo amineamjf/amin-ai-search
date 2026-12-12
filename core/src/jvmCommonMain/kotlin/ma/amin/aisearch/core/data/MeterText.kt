@@ -124,7 +124,10 @@ enum class MeterField(val key: String) {
   ID_NUMBER("id_number"),
   ADDRESS("address"),
   REGION("region"),
-  METER_TYPE("meter_type");
+  METER_TYPE("meter_type"),
+  /** GPS latitude / longitude, kept as the text the file has (never rounded). */
+  LATITUDE("latitude"),
+  LONGITUDE("longitude");
 
   companion object {
     fun fromKey(key: String?): MeterField? = entries.firstOrNull { it.key == key }
@@ -154,12 +157,28 @@ enum class MeterField(val key: String) {
       ),
     )
 
+    /**
+     * Exact headers (letters and digits only) of the contract database, whose abbreviations the word rules below cannot
+     * read: "Num Cta Abt" is the contract, "Sdm Actu" the current meter, "Mrq Cpt" the meter brand (not its number).
+     */
+    private val KNOWN_HEADERS: Map<String, MeterField> = mapOf(
+      "numctaabt" to CONTRACT,
+      "sdmactu" to METER,
+      "mrqcpt" to METER_TYPE,
+      "adresseliv" to ADDRESS,
+      "agencecommune" to REGION,
+      "notel1cli" to PHONE,
+      "coordx" to LATITUDE,
+      "coordy" to LONGITUDE,
+    )
+
     private val PREFIX_ONLY = setOf("tel", "cin", "cni", "fixe")
 
     /** The field a header names, or null for any other column. */
     fun detect(header: String): MeterField? {
       val k = MeterText.key(header)
       if (k.isEmpty()) return null
+      KNOWN_HEADERS[k]?.let { return it }
       // Readings, dates and amounts mention the meter ("Index compteur") but are not its number.
       if (NOT_A_FIELD.any { k.contains(it) }) return null
       for ((field, words) in RULES) {
