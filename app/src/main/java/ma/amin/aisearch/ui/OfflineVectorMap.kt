@@ -150,6 +150,8 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
   val roadColor = MaterialTheme.colorScheme.onSurfaceVariant
   val meterColor = MaterialTheme.colorScheme.tertiary
   val userColor = MaterialTheme.colorScheme.primary
+  val mapBackground = MaterialTheme.colorScheme.surfaceVariant
+  val markerCore = MaterialTheme.colorScheme.surface
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedButton(onClick = { picker.launch(arrayOf("application/geo+json", "application/json", "application/octet-stream", "*/*")) }) {
@@ -178,7 +180,7 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
         }
       },
     ) {
-      drawRect(MaterialTheme.colorScheme.surfaceVariant)
+      drawRect(mapBackground)
       val scale = min(size.width / lonSpan.toFloat(), size.height / latSpan.toFloat()) * 0.92f
       val usedW = lonSpan.toFloat() * scale
       val usedH = latSpan.toFloat() * scale
@@ -196,7 +198,7 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
       meters.forEachIndexed { index, (_, coordinate) ->
         val at = project(coordinate)
         drawCircle(meterColor, 6.dp.toPx(), at)
-        drawCircle(MaterialTheme.colorScheme.surface, 2.dp.toPx(), at)
+        drawCircle(markerCore, 2.dp.toPx(), at)
       }
       current?.let {
         val at = project(it)
