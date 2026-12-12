@@ -128,7 +128,7 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
         val temp = File(context.filesDir, "amin-offline-map.tmp")
         temp.writeBytes(bytes)
         if (target.exists()) target.delete()
-        check(temp.renameTo(target)) { "تعذر حفظ الخريطة في الهاتف." }
+        check(temp.renameTo(target)) { context.getString(ma.amin.aisearch.R.string.offline_map_save_failed) }
         parsed
       }.onSuccess {
         map = it
@@ -148,7 +148,6 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
   val lonSpan = max(0.00001, maxLon - minLon)
   val latSpan = max(0.00001, maxLat - minLat)
   val lineColor = MaterialTheme.colorScheme.outline
-  val roadColor = MaterialTheme.colorScheme.onSurfaceVariant
   val meterColor = MaterialTheme.colorScheme.tertiary
   val userColor = MaterialTheme.colorScheme.primary
   val mapBackground = MaterialTheme.colorScheme.surfaceVariant
@@ -161,7 +160,7 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
       if (map != null) Text(stringResource(ma.amin.aisearch.R.string.offline_map_local), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
     }
     Text(
-      map?.let { "${it.name} · ${it.lines.size} مسار/حد" } ?: "لم تُحمّل خريطة بعد. اختر ملف GeoJSON من ملفات الهاتف.",
+      map?.let { context.getString(ma.amin.aisearch.R.string.offline_map_details, it.name, it.lines.size) } ?: context.getString(ma.amin.aisearch.R.string.offline_map_not_loaded),
       style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Canvas(
@@ -196,7 +195,7 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
         }
         drawPath(path, lineColor, style = Stroke(width = 1.2.dp.toPx()))
       }
-      meters.forEachIndexed { index, (_, coordinate) ->
+      meters.forEach { (_, coordinate) ->
         val at = project(coordinate)
         drawCircle(meterColor, 6.dp.toPx(), at)
         drawCircle(markerCore, 2.dp.toPx(), at)
@@ -205,11 +204,11 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
         val at = project(it)
         drawCircle(userColor.copy(alpha = 0.18f), 15.dp.toPx(), at)
         drawCircle(userColor, 7.dp.toPx(), at)
-        drawCircle(MaterialTheme.colorScheme.surface, 2.dp.toPx(), at)
+        drawCircle(markerCore, 2.dp.toPx(), at)
       }
     }
     Text(
-      "النقاط: ${meters.size} عداد قريب · ${if (current != null) "موقع GPS محدد" else "لم يُحدد موقع GPS"}",
+      context.getString(ma.amin.aisearch.R.string.offline_map_points, meters.size, context.getString(if (current != null) ma.amin.aisearch.R.string.offline_map_gps_ready else ma.amin.aisearch.R.string.offline_map_gps_missing)),
       style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
