@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -120,8 +121,9 @@ class NearbyFlowTest {
     waitFor(text(R.string.record_details), 10_000)
     picture("detail")
     compose.onNodeWithText(text(R.string.close)).performClick()
-    // The offline vector map keeps the nearest meter at the current GPS position.
+    // Bring the complete map into the viewport before tapping the nearest marker at the GPS point.
     scrollTo(text(R.string.offline_map_not_loaded))
+    compose.onNodeWithTag("nearby_map").performScrollTo()
     compose.onNodeWithTag("nearby_map").performTouchInput { click(Offset(center.x, center.y * 1.92f)) }
     waitFor(text(R.string.record_details), 10_000)
     waitFor("CLIENT ZERO", 10_000)
