@@ -179,7 +179,7 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
             item to (at - tap).getDistance()
           }.minByOrNull { it.second }?.takeIf { it.second < 28.dp.toPx() }?.let { onMeterClick(it.first.record) }
         }
-      },
+      }.testTag("nearby_map"),
     ) {
       drawRect(mapBackground)
       val scale = min(size.width / lonSpan.toFloat(), size.height / latSpan.toFloat()) * 0.92f
