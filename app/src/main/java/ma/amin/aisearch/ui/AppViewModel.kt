@@ -336,6 +336,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  // --- Backup ---
+
+  fun backup(uri: Uri) {
+    _state.update { it.copy(toolBusy = true) }
+    viewModelScope.launch {
+      try {
+        val bytes = repository.backup(uri)
+        _state.update { it.copy(toolBusy = false, message = UiMessage(ma.amin.aisearch.R.string.backup_done, listOf(((bytes + 1_048_575) / 1_048_576).toInt()))) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        _state.update { it.copy(toolBusy = false) }
+        message(R_ERROR_GENERIC, t)
+      }
+    }
+  }
+
+  fun restore(uri: Uri) {
+    _state.update { it.copy(toolBusy = true) }
+    viewModelScope.launch {
+      try {
+        val files = repository.restore(uri)
+        app.imports.changed()
+        _state.update { it.copy(toolBusy = false, message = UiMessage(ma.amin.aisearch.R.string.restore_done, listOf(files))) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        _state.update { it.copy(toolBusy = false) }
+        if (t is ma.amin.aisearch.data.ImportRefused) _state.update { it.copy(message = UiMessage(ma.amin.aisearch.R.string.restore_invalid)) }
+        else message(R_ERROR_GENERIC, t)
+      }
+    }
+  }
+
   // --- Export ---
 
   /** The export of what the data tab shows: all matching rows (not only the loaded ones), visible columns in order. */

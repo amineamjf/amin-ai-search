@@ -666,6 +666,8 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { MemorySection(vm, state) }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+    item { BackupSection(vm, state) }
+    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { Text(stringResource(R.string.duplicates_title), style = MaterialTheme.typography.titleMedium) }
     item {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -792,5 +794,32 @@ private fun LanguagePicker() {
         )
       }
     }
+  }
+}
+
+/** Backup and restore of everything the app stores. Restoring asks first: it replaces the current data (a rollback copy is kept). */
+@Composable
+private fun BackupSection(vm: AppViewModel, state: UiState) {
+  var pending by remember { mutableStateOf<android.net.Uri?>(null) }
+  val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> if (uri != null) vm.backup(uri) }
+  val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) pending = uri }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.backup_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Button(onClick = { save.launch("amin-ai-search-backup-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(java.util.Date()) + ".db") }, enabled = !state.toolBusy) {
+        Text(stringResource(R.string.backup_save))
+      }
+      OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }, enabled = !state.toolBusy) { Text(stringResource(R.string.backup_restore)) }
+    }
+  }
+  pending?.let { uri ->
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { pending = null },
+      title = { Text(stringResource(R.string.restore_confirm_title)) },
+      text = { Text(stringResource(R.string.restore_confirm_message)) },
+      confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.restore(uri); pending = null }) { Text(stringResource(R.string.restore_confirm_action)) } },
+      dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text(stringResource(R.string.cancel)) } },
+    )
   }
 }

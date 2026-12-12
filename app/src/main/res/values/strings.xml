@@ -176,4 +176,14 @@
   <string name="icu_title">Arabic-Latin transliteration check</string>
   <string name="icu_note">Reports whether this phone can transliterate Arabic names. Search does not use it yet.</string>
   <string name="icu_run">Run check</string>
+  <string name="backup_title">Backup and restore</string>
+  <string name="backup_explain">Saves everything stored in the app (imported files, learning memory) into one file you choose. Make a backup before reinstalling or replacing the app.</string>
+  <string name="backup_save">Save a backup</string>
+  <string name="backup_restore">Restore from a backup</string>
+  <string name="backup_done">Backup saved (%1$d MB).</string>
+  <string name="restore_done">Restored: %1$d imported files.</string>
+  <string name="restore_invalid">This is not a valid Amin AI Search backup, or it comes from an incompatible version.</string>
+  <string name="restore_confirm_title">Replace current data?</string>
+  <string name="restore_confirm_message">The files currently imported are replaced by the ones in the backup. A copy of the current data is kept inside the app until the next restore.</string>
+  <string name="restore_confirm_action">Replace</string>
 </resources>

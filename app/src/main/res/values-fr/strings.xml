@@ -173,4 +173,14 @@
   <string name="icu_title">Test de translittération arabe-latin</string>
   <string name="icu_note">Indique si ce téléphone sait translittérer des noms arabes. La recherche ne l’utilise pas encore.</string>
   <string name="icu_run">Lancer le test</string>
+  <string name="backup_title">Sauvegarde et restauration</string>
+  <string name="backup_explain">Enregistre tout ce que l\'application contient (fichiers importés, mémoire d\'apprentissage) dans un seul fichier de votre choix. Faites une sauvegarde avant de réinstaller ou de remplacer l\'application.</string>
+  <string name="backup_save">Enregistrer une sauvegarde</string>
+  <string name="backup_restore">Restaurer une sauvegarde</string>
+  <string name="backup_done">Sauvegarde enregistrée (%1$d Mo).</string>
+  <string name="restore_done">Restauré : fichiers importés : %1$d.</string>
+  <string name="restore_invalid">Ce n\'est pas une sauvegarde valide d\'Amin AI Search, ou elle vient d\'une version incompatible.</string>
+  <string name="restore_confirm_title">Remplacer les données actuelles ?</string>
+  <string name="restore_confirm_message">Les fichiers actuellement importés sont remplacés par ceux de la sauvegarde. Une copie des données actuelles est conservée dans l\'application jusqu\'à la prochaine restauration.</string>
+  <string name="restore_confirm_action">Remplacer</string>
 </resources>

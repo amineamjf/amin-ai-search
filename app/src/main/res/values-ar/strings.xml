@@ -173,4 +173,14 @@
   <string name="icu_title">فحص التحويل الحرفي عربي-لاتيني</string>
   <string name="icu_note">يبيّن هل يستطيع هذا الهاتف تحويل الأسماء العربية إلى لاتينية. البحث لا يستعمله بعد.</string>
   <string name="icu_run">تشغيل الفحص</string>
+  <string name="backup_title">النسخ الاحتياطي والاستعادة</string>
+  <string name="backup_explain">يحفظ كل ما يخزّنه التطبيق (الملفات المستوردة وذاكرة التعلّم) في ملف واحد تختاره. أنشئ نسخة احتياطية قبل إعادة تثبيت التطبيق أو استبداله.</string>
+  <string name="backup_save">حفظ نسخة احتياطية</string>
+  <string name="backup_restore">استعادة من نسخة احتياطية</string>
+  <string name="backup_done">تم حفظ النسخة الاحتياطية (%1$d ميغابايت).</string>
+  <string name="restore_done">تمت الاستعادة: الملفات المستوردة: %1$d.</string>
+  <string name="restore_invalid">هذه ليست نسخة احتياطية صالحة لـ Amin AI Search، أو أنها من إصدار غير متوافق.</string>
+  <string name="restore_confirm_title">استبدال البيانات الحالية؟</string>
+  <string name="restore_confirm_message">ستُستبدل الملفات المستوردة حاليًا بتلك الموجودة في النسخة الاحتياطية. تُحفظ نسخة من البيانات الحالية داخل التطبيق حتى الاستعادة التالية.</string>
+  <string name="restore_confirm_action">استبدال</string>
 </resources>

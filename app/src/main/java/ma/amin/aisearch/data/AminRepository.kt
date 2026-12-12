@@ -226,6 +226,60 @@ class AminRepository(private val context: Context) {
       count
     }
 
+  /** A complete copy of the local database (imported copies, learning memory, everything) in the document the person chose. Returns its size in bytes. */
+  suspend fun backup(uri: Uri): Long = locked { db ->
+    val temp = File(context.cacheDir, "backup-${System.nanoTime()}.db")
+    try {
+      db.exec("VACUUM INTO '" + temp.absolutePath.replace("'", "''") + "'")
+      val out: OutputStream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no output stream")
+      out.buffered(1 shl 16).use { o -> temp.inputStream().use { it.copyTo(o, 1 shl 16) } }
+      temp.length()
+    } finally {
+      temp.delete()
+    }
+  }
+
+  /**
+   * Replaces the local database with a backup made by [backup]. The file is checked first (same schema, intact); the current
+   * database is kept as `amin.db.before-restore` and put back if anything fails. Returns the number of imported files restored.
+   */
+  suspend fun restore(uri: Uri): Int = locked { db ->
+    val temp = File(context.cacheDir, "restore-${System.nanoTime()}.db")
+    try {
+      val input = context.contentResolver.openInputStream(uri) ?: throw ImportRefused(ImportRefused.Reason.UNREADABLE)
+      input.use { i -> FileOutputStream(temp).use { o -> i.copyTo(o, 1 shl 16) } }
+      val check = Db(BundledSQLiteDriver().open(temp.absolutePath))
+      val files = try {
+        val tables = check.long("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'meter_imports'") ?: 0L
+        if (check.long("PRAGMA user_version") != MeterWorkbookStore.SCHEMA_VERSION.toLong() || tables != 1L || check.text("PRAGMA quick_check") != "ok") {
+          throw ImportRefused(ImportRefused.Reason.UNSUPPORTED)
+        }
+        (check.long("SELECT COUNT(*) FROM meter_imports") ?: 0L).toInt()
+      } finally {
+        check.close()
+      }
+      runCatching { db.query("PRAGMA wal_checkpoint(TRUNCATE)") {} }
+      val file = databaseFile
+      val rollback = File(file.parentFile, "amin.db.before-restore")
+      db.close()
+      database = null
+      try {
+        file.copyTo(rollback, overwrite = true)
+        File(file.path + "-wal").delete()
+        File(file.path + "-shm").delete()
+        temp.copyTo(file, overwrite = true)
+      } catch (t: Throwable) {
+        if (rollback.exists()) rollback.copyTo(file, overwrite = true)
+        openDatabase()
+        throw t
+      }
+      openDatabase()
+      files
+    } finally {
+      temp.delete()
+    }
+  }
+
   /** Free bytes where the database lives. */
   fun freeBytes(): Long = runCatching { StatFs(context.noBackupFilesDir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
 
