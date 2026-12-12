@@ -122,7 +122,7 @@ class NearbyFlowTest {
     compose.onNodeWithText(text(R.string.close)).performClick()
     // The offline vector map keeps the nearest meter at the current GPS position.
     scrollTo(text(R.string.offline_map_not_loaded))
-    compose.onNodeWithTag("nearby_map").performTouchInput { click(Offset(center.x, center.y)) }
+    compose.onNodeWithTag("nearby_map").performTouchInput { click(Offset(center.x, center.y * 1.92f)) }
     waitFor(text(R.string.record_details), 10_000)
     waitFor("CLIENT ZERO", 10_000)
     picture("maptap")
