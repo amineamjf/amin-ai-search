@@ -42,8 +42,20 @@
 * Known limits: report texts from the validator are English; no per-pack test run with real data yet; the edit dialog is a plain JSON text box.
 * To verify on the phone: import docs/examples pack → Test → Activate → ask "mobile de <client>".
 
-## Stage 3–7 — NOT STARTED (exact next steps for another Claude account)
-1. GPS/nearby: radius search sorted by distance + result list on a map; Google Maps URL parsing (full URLs only); pick a point on the map. Start from `Gps.kt` (`nearest`, PROBABLE ≤10 m). My abandoned design (swap detection lat/lon, bearing) lives only in local branch `feat/platform-batch-1` (not pushed; don't merge).
+### Recovery check (2026-12-12 ~15:45, new session)
+* Verified start point `772df8a` (CI run 48992758598 success, APK versionCode 15, throw-away debug key: signing secrets still not set).
+* No local work from earlier sessions was available. `feat/platform-batch-1` was never pushed and is not recoverable from GitHub.
+
+### Stage 3a — Google Maps / geo: links and search radius (core only, no visible UI change)
+* `MapLink.kt`: offline position from full Google Maps links and `geo:`; place pin > explicit parameter > route destination > path > view centre. Short links are never resolved or guessed.
+* `Gps.parse`: uses `MapLink`, accepts the Arabic comma, and a distance with a unit (`300 متر`, `250m`, `2 km`) sets the radius (5 m–10 km). Tests: `MapLinkTest`.
+* NOT tested on a phone. NOT done: share-to-app intent.
+
+## Next (not started)
+* Stage 3b, visible UI, show the owner a mockup first: "my location" button (LocationManager, ACCESS_FINE_LOCATION, no Play services), "open in Google Maps" per result (`geo:` intent), a clear message for short links.
+
+## Stages 4–7 (from the original plan)
+1. GPS/nearby remaining: results on a map, pick a point on the map; optional lat/lon swap detection and bearing.
 2. Offline maps: Compose Canvas tile view reading user-imported MBTiles (SQLite, already available) via SAF; GeoJSON boundary import + point-in-polygon for commune/quartier. Inspiration: meter-proof `MapRenderer.kt`.
 3. NL search: more Darija/French vocabulary; add tests proving digit tokens are never approximated (NameMatch).
 4. Field manager / configurable result cards / multiple databases compare UI (engine `compare` exists).

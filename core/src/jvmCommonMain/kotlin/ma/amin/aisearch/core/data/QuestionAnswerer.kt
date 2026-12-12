@@ -42,7 +42,8 @@ class QuestionAnswerer(private val engine: RecordQueryEngine, private val memory
   fun answer(question: ParsedQuestion, importIds: Set<Long> = emptySet(), pageSize: Int = 50): Answer {
     val memoryKey = memory?.let { SearchMemory.queryKey(question) }
     // "police 14588 sidi kacem": the police number sits inside the meter number, per commune (see [Police]).
-    Police.parse(question.text)?.let { q ->
+    // A map link may name a place holding the word "police": its digits are not a police number.
+    Police.parse(question.text).takeIf { MapLink.find(question.text) == null }?.let { q ->
       val rows = Police.find(engine, q, importIds)
       val conds = listOf(Condition(ColumnRef.of(MeterField.METER), CondOp.CONTAINS, q.police))
       // Every candidate is already here (all communes), so remembered choices only reorder this list.

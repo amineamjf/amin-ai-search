@@ -44,13 +44,34 @@ object Gps {
     return 2 * EARTH * asin(sqrt(h.coerceIn(0.0, 1.0)))
   }
 
-  private val PAIR = Regex("(-?\\d{1,3}\\.\\d+)\\s*[,;\\s]\\s*(-?\\d{1,3}\\.\\d+)")
+  private val PAIR = Regex("(-?\\d{1,3}\\.\\d+)\\s*[,;،\\s]\\s*(-?\\d{1,3}\\.\\d+)")
+  private val RADIUS = Regex("(?<![\\d.,])(\\d{1,5})\\s*(km|كيلومتر|كلم|m|metres?|meters?|mètres?|متر|مترا|م)(?![\\p{L}\\d])", RegexOption.IGNORE_CASE)
+  const val MIN_RADIUS = 5.0
+  const val MAX_RADIUS = 10_000.0
 
-  /** "near 34.2,-5.7", "قرب 34.2 -5.7", "proche de 34.2;-5.7": two decimal numbers (with a decimal point) that are a valid position. */
+  /**
+   * "near 34.2,-5.7", "قرب 34.2 -5.7 200 متر", a full Google Maps link or a geo: address. A distance with a unit sets
+   * the radius. A map link without a readable position gives null: its other numbers are never taken as coordinates.
+   */
   fun parse(text: String): Query? {
-    val m = PAIR.find(MeterText.foldText(text)) ?: return null
-    val p = point(m.groupValues[1], m.groupValues[2]) ?: return null
-    return Query(p)
+    val link = MapLink.find(text)
+    val words = MeterText.foldText(if (link == null) text else text.replace(link, " "))
+    var rest = words
+    val center = if (link != null) {
+      MapLink.position(link) ?: return null
+    } else {
+      val m = PAIR.find(words) ?: return null
+      rest = words.removeRange(m.range)
+      point(m.groupValues[1], m.groupValues[2]) ?: return null
+    }
+    return Query(center, radius(rest))
+  }
+
+  private fun radius(text: String): Double {
+    val m = RADIUS.find(text) ?: return DEFAULT_RADIUS
+    val unit = m.groupValues[2].lowercase()
+    val scale = if (unit == "km" || unit == "كلم" || unit == "كيلومتر") 1000 else 1
+    return (m.groupValues[1].toDouble() * scale).coerceIn(MIN_RADIUS, MAX_RADIUS)
   }
 
   /** Records with GPS within the query radius, nearest first. Records without valid coordinates are simply not candidates. */

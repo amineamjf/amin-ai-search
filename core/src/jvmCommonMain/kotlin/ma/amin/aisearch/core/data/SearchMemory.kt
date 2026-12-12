@@ -114,7 +114,7 @@ class SearchMemory(private val db: Db, private val now: () -> Long = System::cur
      * "Bennani Karim" are one search. Null for questions that are not a record search (counts, groups, duplicates...).
      */
     fun queryKey(question: ParsedQuestion): String? {
-      Police.parse(question.text)?.let { return sha256("police|${it.police}|${it.communeKey.orEmpty()}") }
+      Police.parse(question.text).takeIf { MapLink.find(question.text) == null }?.let { return sha256("police|${it.police}|${it.communeKey.orEmpty()}") }
       // About 11 m: standing at the same door again is the same search.
       Gps.parse(question.text)?.let { return sha256(String.format(Locale.ROOT, "gps|%.4f|%.4f", it.center.lat, it.center.lon)) }
       if (question.intent != Intent.LIST) return null
