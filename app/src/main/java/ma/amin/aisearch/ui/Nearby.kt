@@ -171,7 +171,7 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
           }
         }
         // Below the message, so "nothing found" is never pushed off a small screen by the map.
-        item { PositionMap(vm, center, nearby) }
+        item { OfflineVectorMapPanel(nearby) { vm.showDetail(it) } }
         itemsIndexed(nearby.results, key = { _, n -> n.record.rowId }) { index, n ->
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val label = if (n.closeness == Gps.Closeness.PROBABLE) R.string.gps_probable else R.string.gps_nearby
