@@ -326,22 +326,61 @@ class AminRepository(private val context: Context) {
       } finally {
         check.close()
       }
-      runCatching { db.query("PRAGMA wal_checkpoint(TRUNCATE)") {} }
+      // Checkpoint and close before copying: the main DB file must contain every committed WAL page.
+      db.exec("PRAGMA wal_checkpoint(TRUNCATE)")
       val file = databaseFile
-      val rollback = File(file.parentFile, "amin.db.before-restore")
+      val parent = file.parentFile ?: throw IOException("database directory is unavailable")
+      parent.mkdirs()
+      val rollback = File(parent, "amin.db.before-restore")
+      val rollbackTemp = File(parent, "amin.db.before-restore.tmp")
+      val staged = File(parent, "amin.db.restore.tmp")
       db.close()
       database = null
+      var rollbackReady = false
       try {
-        file.copyTo(rollback, overwrite = true)
+        // Never overwrite the last known-good rollback until a fresh copy has completed.
+        rollbackTemp.delete()
+        file.copyTo(rollbackTemp, overwrite = true)
+        if (!rollbackTemp.renameTo(rollback)) {
+          rollbackTemp.copyTo(rollback, overwrite = true)
+          rollbackTemp.delete()
+        }
+        rollbackReady = rollback.isFile && rollback.length() > 0L
+
         File(file.path + "-wal").delete()
         File(file.path + "-shm").delete()
-        temp.copyTo(file, overwrite = true)
-      } catch (t: Throwable) {
-        if (rollback.exists()) rollback.copyTo(file, overwrite = true)
-        openDatabase()
-        throw t
+
+        // Stage beside the live DB so the final rename stays on the same filesystem.
+        FileOutputStream(staged).use { output ->
+          temp.inputStream().use { input -> input.copyTo(output, 1 shl 16) }
+          output.fd.sync()
+        }
+        if (!staged.renameTo(file)) {
+          staged.copyTo(file, overwrite = true)
+          staged.delete()
+        }
+
+        val restored = openDatabase()
+        if (restored.text("PRAGMA quick_check") != "ok") {
+          throw ImportRefused(ImportRefused.Reason.UNSUPPORTED)
+        }
+      } catch (failure: Throwable) {
+        // A failure while opening/initialising the restored DB is just as important as a copy failure.
+        runCatching { database?.close() }
+        database = null
+        File(file.path + "-wal").delete()
+        File(file.path + "-shm").delete()
+        try {
+          if (rollbackReady) rollback.copyTo(file, overwrite = true)
+          openDatabase()
+        } catch (recovery: Throwable) {
+          failure.addSuppressed(recovery)
+        }
+        throw failure
+      } finally {
+        rollbackTemp.delete()
+        staged.delete()
       }
-      openDatabase()
       files
     } finally {
       temp.delete()
