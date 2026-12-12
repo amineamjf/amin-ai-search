@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -61,8 +64,18 @@ class NearbyFlowTest {
     button.click()
   }
 
-  private fun waitFor(value: String, millis: Long = 60_000) =
-    compose.waitUntil(millis) { compose.onAllNodes(hasText(value, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+  /** On a timeout the screen and every text on it go to the log, so the cause can be read in CI. */
+  private fun waitFor(value: String, millis: Long = 60_000) {
+    try {
+      compose.waitUntil(millis) { exists(value) }
+    } catch (e: ComposeTimeoutException) {
+      Log.i("SHOT", "waiting for: $value")
+      compose.onAllNodes(hasText("", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+        .forEach { node -> Log.i("SHOT", "text ${node.config.getOrNull(SemanticsProperties.Text)}") }
+      picture("failure")
+      throw e
+    }
+  }
 
   private fun exists(value: String) = compose.onAllNodes(hasText(value, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
