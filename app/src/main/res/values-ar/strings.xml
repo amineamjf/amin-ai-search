@@ -197,4 +197,25 @@
   <string name="skills_delete_title">حذف هذه الحزمة؟</string>
   <string name="skills_delete_message">تُحفظ نسخة في السجل. بياناتك لا تُمسّ.</string>
   <string name="skills_imported">تم استيراد الحزمة %1$s (%2$s). اختبرها ثم فعّلها.</string>
+  <string name="nearby_button">العدادات القريبة مني</string>
+  <string name="nearby_title">العدادات القريبة</string>
+  <string name="nearby_locating">جار تحديد موقعك…</string>
+  <string name="nearby_refining">جار تحسين الدقة…</string>
+  <string name="nearby_accuracy">دقة الموقع: حوالي %1$d م</string>
+  <string name="nearby_coarse">سمحت بالموقع التقريبي فقط، لذلك المسافات غير دقيقة. اسمح بالموقع الدقيق.</string>
+  <string name="nearby_denied">رفضت إذن الموقع. نحتاجه فقط لإيجاد العدادات حولك، والبحث بالكتابة يعمل كالمعتاد.</string>
+  <string name="nearby_off">خدمة الموقع متوقفة في هذا الهاتف.</string>
+  <string name="nearby_no_fix">لم يصل أي موقع. اخرج إلى مكان مكشوف ثم أعد المحاولة.</string>
+  <string name="nearby_failed">تعذر البحث عن العدادات القريبة. أعد المحاولة.</string>
+  <string name="nearby_none">لا يوجد عداد ضمن %1$d م. جرب مسافة أكبر.</string>
+  <string name="nearby_no_coordinates">الملفات المحددة لا تحتوي إحداثيات، لذلك لا يمكن البحث بالموقع.</string>
+  <string name="nearby_showing">أقرب %1$d من %2$d ضمن %3$d م</string>
+  <string name="nearby_radius">%1$d م</string>
+  <string name="nearby_map_note">رسم مواقع دون إنترنت، الشمال في الأعلى، دون شوارع حاليا. المس رقما لفتح السجل.</string>
+  <string name="nearby_retry">أعد المحاولة</string>
+  <string name="nearby_app_settings">أذونات التطبيق</string>
+  <string name="nearby_location_settings">إعدادات الموقع</string>
+  <string name="nearby_open_maps">فتح في الخرائط</string>
+  <string name="nearby_no_maps_app">لا يوجد تطبيق خرائط لفتح هذا الموقع.</string>
+  <string name="nearby_back">رجوع</string>
 </resources>

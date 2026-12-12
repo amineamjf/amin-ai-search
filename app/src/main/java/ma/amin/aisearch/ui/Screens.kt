@@ -132,6 +132,8 @@ fun AminRoot(vm: AppViewModel) {
         Tab.FILES -> FilesScreen(vm, state, imports)
         Tab.TOOLS -> ToolsScreen(vm, state)
       }
+      // Drawn over the Ask tab, which stays as it was underneath (typed text and position in the list).
+      state.nearby?.let { NearbyScreen(vm, state, it) }
     }
   }
   state.detail?.let { RecordDetailDialog(it) { vm.showDetail(null) } }
@@ -171,6 +173,7 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
         items(state.chat, key = { it.id }) { entry -> ChatItem(vm, state, entry) }
       }
     }
+    if (state.imports.isNotEmpty()) NearbyButton(vm, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
       OutlinedTextField(
         value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
@@ -401,6 +404,7 @@ fun DataScreen(vm: AppViewModel, state: UiState) {
   val atEnd = remember { androidx.compose.runtime.derivedStateOf { val l = list.layoutInfo; l.visibleItemsInfo.lastOrNull()?.index?.let { it >= l.totalItemsCount - 5 } == true } }
   LaunchedEffect(atEnd.value) { if (atEnd.value) vm.loadMore() }
   Column(Modifier.fillMaxSize()) {
+    if (state.imports.isNotEmpty()) NearbyButton(vm, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
       OutlinedTextField(
         value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), singleLine = true,

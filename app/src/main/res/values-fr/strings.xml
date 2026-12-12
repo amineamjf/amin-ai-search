@@ -197,4 +197,25 @@
   <string name="skills_delete_title">Supprimer ce pack ?</string>
   <string name="skills_delete_message">Une copie est conservée dans l\'historique. Vos données ne sont pas touchées.</string>
   <string name="skills_imported">Pack %1$s (%2$s) importé. Testez-le, puis activez-le.</string>
+  <string name="nearby_button">Compteurs à proximité</string>
+  <string name="nearby_title">Compteurs à proximité</string>
+  <string name="nearby_locating">Recherche de votre position…</string>
+  <string name="nearby_refining">Amélioration de la précision…</string>
+  <string name="nearby_accuracy">Précision de la position : environ %1$d m</string>
+  <string name="nearby_coarse">Seule la position approximative est autorisée : les distances ne sont pas fiables. Autorisez la position précise.</string>
+  <string name="nearby_denied">L\'autorisation de localisation a été refusée. Elle sert uniquement à trouver les compteurs autour de vous ; la recherche écrite fonctionne toujours.</string>
+  <string name="nearby_off">La localisation est désactivée sur ce téléphone.</string>
+  <string name="nearby_no_fix">Aucune position reçue. Sortez à l\'extérieur et réessayez.</string>
+  <string name="nearby_failed">La recherche à proximité a échoué. Réessayez.</string>
+  <string name="nearby_none">Aucun compteur dans un rayon de %1$d m. Essayez une distance plus grande.</string>
+  <string name="nearby_no_coordinates">Les fichiers sélectionnés ne contiennent aucune coordonnée : la recherche par position est impossible.</string>
+  <string name="nearby_showing">Les %1$d plus proches sur %2$d dans un rayon de %3$d m</string>
+  <string name="nearby_radius">%1$d m</string>
+  <string name="nearby_map_note">Schéma hors ligne des positions, nord en haut. Pas encore de rues. Touchez un numéro pour ouvrir la fiche.</string>
+  <string name="nearby_retry">Réessayer</string>
+  <string name="nearby_app_settings">Autorisations de l\'application</string>
+  <string name="nearby_location_settings">Paramètres de localisation</string>
+  <string name="nearby_open_maps">Ouvrir dans Maps</string>
+  <string name="nearby_no_maps_app">Aucune application de cartes ne peut ouvrir cette position.</string>
+  <string name="nearby_back">Retour</string>
 </resources>

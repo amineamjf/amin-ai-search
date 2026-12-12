@@ -200,4 +200,25 @@
   <string name="skills_delete_title">Delete this pack?</string>
   <string name="skills_delete_message">A copy is kept in the history. Your data is not touched.</string>
   <string name="skills_imported">Pack %1$s (%2$s) imported. Test it, then activate it.</string>
+  <string name="nearby_button">Nearby meters</string>
+  <string name="nearby_title">Nearby meters</string>
+  <string name="nearby_locating">Looking for your position…</string>
+  <string name="nearby_refining">Improving accuracy…</string>
+  <string name="nearby_accuracy">Position accuracy: about %1$d m</string>
+  <string name="nearby_coarse">Only the approximate location is allowed: distances are not reliable. Allow the precise location.</string>
+  <string name="nearby_denied">Location permission was refused. It is needed only to find the meters around you; typed searches still work.</string>
+  <string name="nearby_off">Location is turned off on this phone.</string>
+  <string name="nearby_no_fix">No position received. Move outdoors and try again.</string>
+  <string name="nearby_failed">Nearby search failed. Try again.</string>
+  <string name="nearby_none">No meter within %1$d m. Try a larger distance.</string>
+  <string name="nearby_no_coordinates">The selected files hold no coordinates, so nothing can be found by position.</string>
+  <string name="nearby_showing">%1$d nearest of %2$d within %3$d m</string>
+  <string name="nearby_radius">%1$d m</string>
+  <string name="nearby_map_note">Offline position sketch, north up. No streets yet. Tap a number to open the record.</string>
+  <string name="nearby_retry">Try again</string>
+  <string name="nearby_app_settings">App permissions</string>
+  <string name="nearby_location_settings">Location settings</string>
+  <string name="nearby_open_maps">Open in Maps</string>
+  <string name="nearby_no_maps_app">No map app can open this position.</string>
+  <string name="nearby_back">Back</string>
 </resources>

@@ -94,4 +94,23 @@ class GpsTest {
     assertTrue(a is Answer.Nearby)
     assertTrue(abs((a as Answer.Nearby).results.first().meters) < 1.0)
   }
+
+  @Test fun theTotalInTheRadiusIsReportedEvenWhenTheListIsShorter() {
+    val all = Gps.search(engine, Gps.parse("34.200000,-5.700000")!!)
+    val two = Gps.search(engine, Gps.parse("34.200000,-5.700000")!!, limit = 2)
+    assertEquals(all.results.size, all.total)
+    assertEquals(all.total, two.total)
+    assertEquals(all.results.take(2).map { it.record.rowId }, two.results.map { it.record.rowId })
+  }
+
+  @Test fun anEmptyRadiusIsTellableFromAFileWithoutCoordinates() {
+    assertEquals(0, Gps.search(engine, Gps.Query(Gps.Point(31.0, -8.0))).total)
+    assertTrue(Gps.recordsWithCoordinates(engine) > 0)
+  }
+
+  @Test fun drawingOffsetsPointNorthAndEast() {
+    val (east, north) = Gps.offsetMeters(Gps.Point(34.2, -5.7), Gps.Point(34.201, -5.699))
+    assertClose(92.0, east, 1.0)
+    assertClose(111.2, north, 1.0)
+  }
 }

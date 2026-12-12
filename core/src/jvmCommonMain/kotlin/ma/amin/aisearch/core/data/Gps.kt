@@ -26,6 +26,7 @@ object Gps {
 
   const val DEFAULT_RADIUS = 100.0
   private const val EARTH = 6_371_000.0
+  private const val PAGE = 5000
 
   /** A valid point from two text values (decimal point or comma), or null when missing, not numeric or out of range. */
   fun point(lat: String?, lon: String?): Point? {
@@ -74,8 +75,14 @@ object Gps {
     return (m.groupValues[1].toDouble() * scale).coerceIn(MIN_RADIUS, MAX_RADIUS)
   }
 
+  /** The nearest records and how many are inside the radius in all (the list may be shorter). */
+  data class Found(val results: List<Nearby>, val total: Int)
+
   /** Records with GPS within the query radius, nearest first. Records without valid coordinates are simply not candidates. */
-  fun nearest(engine: RecordQueryEngine, query: Query, importIds: Set<Long> = emptySet(), limit: Int = 20): List<Nearby> {
+  fun nearest(engine: RecordQueryEngine, query: Query, importIds: Set<Long> = emptySet(), limit: Int = 20): List<Nearby> =
+    search(engine, query, importIds, limit).results
+
+  fun search(engine: RecordQueryEngine, query: Query, importIds: Set<Long> = emptySet(), limit: Int = 20): Found {
     val c = query.center
     val dLat = query.radiusMeters / 111_320.0
     val dLon = query.radiusMeters / (111_320.0 * cos(c.lat * PI / 180).coerceAtLeast(0.01))
@@ -86,10 +93,44 @@ object Gps {
       ),
       importIds,
     )
-    return engine.page(filter, emptyList(), 0, 5000).rows.mapNotNull { r ->
-      val p = point(r.valueOf(MeterField.LATITUDE), r.valueOf(MeterField.LONGITUDE)) ?: return@mapNotNull null
-      val d = distanceMeters(c, p)
-      if (d <= query.radiusMeters) Nearby(r, d) else null
-    }.sortedBy { it.meters }.take(limit)
+    // Every row of the box is measured, page by page: a dense area must not hide the closest meter behind a row limit.
+    var best = ArrayList<Nearby>()
+    var total = 0
+    var offset = 0
+    while (true) {
+      val rows = engine.page(filter, emptyList(), offset, PAGE).rows
+      for (r in rows) {
+        val p = position(r) ?: continue
+        val d = distanceMeters(c, p)
+        if (d <= query.radiusMeters) {
+          total++
+          best.add(Nearby(r, d))
+        }
+      }
+      best.sortBy { it.meters }
+      if (best.size > limit) best = ArrayList(best.subList(0, limit))
+      if (rows.size < PAGE) break
+      offset += PAGE
+    }
+    return Found(best, total)
   }
+
+  fun position(record: MeterRowRecord): Point? = point(record.valueOf(MeterField.LATITUDE), record.valueOf(MeterField.LONGITUDE))
+
+  /** Metres east and north of [center]: a flat drawing plane, accurate enough within a few kilometres. */
+  fun offsetMeters(center: Point, p: Point): Pair<Double, Double> {
+    val perDegree = EARTH * PI / 180
+    return (p.lon - center.lon) * perDegree * cos(center.lat * PI / 180) to (p.lat - center.lat) * perDegree
+  }
+
+  /** How many records of the selected files carry coordinates at all, to explain an empty result. */
+  fun recordsWithCoordinates(engine: RecordQueryEngine, importIds: Set<Long> = emptySet()): Int = engine.count(
+    RecordFilter(
+      listOf(
+        Condition(ColumnRef.of(MeterField.LATITUDE), CondOp.NOT_EMPTY),
+        Condition(ColumnRef.of(MeterField.LONGITUDE), CondOp.NOT_EMPTY),
+      ),
+      importIds,
+    ),
+  )
 }

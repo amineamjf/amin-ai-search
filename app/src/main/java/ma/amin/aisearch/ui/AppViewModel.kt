@@ -6,6 +6,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ma.amin.aisearch.AminApp
+import ma.amin.aisearch.core.data.Gps
+import ma.amin.aisearch.data.LocationFinder
+import ma.amin.aisearch.data.LocationFix
 import ma.amin.aisearch.core.data.SkillException
 import ma.amin.aisearch.core.data.SkillPackInfo
 import ma.amin.aisearch.core.data.Answer
@@ -65,6 +68,24 @@ data class DataView(
 /** A short message for the snackbar: a string resource plus arguments. */
 data class UiMessage(val res: Int, val args: List<Any> = emptyList(), val id: Long = System.nanoTime())
 
+enum class NearbyPhase { LOCATING, READY, DENIED, LOCATION_OFF, NO_FIX, FAILED }
+
+/** The "nearby meters" screen. The position stays in memory only; it is never written anywhere. */
+data class NearbyState(
+  val phase: NearbyPhase = NearbyPhase.LOCATING,
+  val fix: LocationFix? = null,
+  /** True while a better position may still arrive. */
+  val refining: Boolean = false,
+  /** The person allowed only the approximate location. */
+  val coarseOnly: Boolean = false,
+  val radius: Int = 100,
+  val results: List<Gps.Nearby> = emptyList(),
+  val total: Int = 0,
+  val withCoordinates: Int = 0,
+  /** False until the database has answered for this position and radius. */
+  val searched: Boolean = false,
+)
+
 data class UiState(
   val tab: Tab = Tab.ASK,
   val imports: List<MeterImportInfo> = emptyList(),
@@ -86,6 +107,7 @@ data class UiState(
   val skillReport: String? = null,
   /** Pack being edited: id and its JSON text. */
   val skillEdit: Pair<String, String>? = null,
+  val nearby: NearbyState? = null,
 ) {
   val filter: RecordFilter get() = RecordFilter(data.conditions, selected)
 
@@ -119,7 +141,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
   val diagnostics get() = repository.diagnostics
 
-  fun showTab(tab: Tab) = _state.update { it.copy(tab = tab) }
+  fun showTab(tab: Tab) {
+    closeNearby()
+    _state.update { it.copy(tab = tab) }
+  }
   fun consumeMessage() = _state.update { it.copy(message = null) }
   fun showDetail(record: MeterRowRecord?) = _state.update { it.copy(detail = record) }
   fun setMode(mode: ViewMode) = _state.update { it.copy(data = it.data.copy(mode = mode)) }
@@ -191,6 +216,76 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       }
     }
   }
+
+  // --- Nearby meters ---
+
+  private var locateJob: Job? = null
+  private var nearbyJob: Job? = null
+
+  /** Called once the permission is known to be granted. */
+  fun locateNearby(precise: Boolean) {
+    locateJob?.cancel()
+    nearbyJob?.cancel()
+    val radius = _state.value.nearby?.radius ?: 100
+    _state.update { it.copy(nearby = NearbyState(radius = radius, coarseOnly = !precise, refining = true)) }
+    if (!LocationFinder.isEnabled(app)) {
+      updateNearby { it.copy(phase = NearbyPhase.LOCATION_OFF, refining = false) }
+      return
+    }
+    locateJob = viewModelScope.launch {
+      try {
+        LocationFinder.fixes(app).collect { fix ->
+          updateNearby { it.copy(fix = fix) }
+          searchNearby()
+        }
+        updateNearby { it.copy(refining = false, phase = if (it.fix == null) NearbyPhase.NO_FIX else it.phase) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateNearby { it.copy(refining = false, phase = NearbyPhase.FAILED) }
+      }
+    }
+  }
+
+  fun nearbyDenied() {
+    locateJob?.cancel()
+    nearbyJob?.cancel()
+    _state.update { it.copy(nearby = NearbyState(phase = NearbyPhase.DENIED)) }
+  }
+
+  fun setNearbyRadius(meters: Int) {
+    updateNearby { it.copy(radius = meters, searched = false) }
+    searchNearby()
+  }
+
+  fun closeNearby() {
+    locateJob?.cancel()
+    nearbyJob?.cancel()
+    _state.update { it.copy(nearby = null) }
+  }
+
+  private fun searchNearby() {
+    val current = _state.value.nearby ?: return
+    val fix = current.fix ?: return
+    nearbyJob?.cancel()
+    nearbyJob = viewModelScope.launch {
+      try {
+        val answer = repository.nearby(fix.point, current.radius.toDouble(), _state.value.selected)
+        updateNearby {
+          it.copy(
+            phase = NearbyPhase.READY, searched = true, results = answer.found.results, total = answer.found.total,
+            withCoordinates = answer.withCoordinates,
+          )
+        }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateNearby { it.copy(phase = NearbyPhase.FAILED) }
+      }
+    }
+  }
+
+  private fun updateNearby(change: (NearbyState) -> NearbyState) = _state.update { s -> s.copy(nearby = s.nearby?.let(change)) }
 
   // --- Learning memory ---
 

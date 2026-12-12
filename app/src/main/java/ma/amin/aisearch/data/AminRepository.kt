@@ -6,6 +6,7 @@ import android.os.StatFs
 import android.provider.OpenableColumns
 import android.util.Xml
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import ma.amin.aisearch.core.data.Gps
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
 import ma.amin.aisearch.core.data.ColumnRef
@@ -151,6 +152,18 @@ class AminRepository(private val context: Context) {
     }
     diagnostics.add(Diagnostics.Entry(kind, (System.nanoTime() - started) / 1_000_000, rows))
     answer
+  }
+
+  // ---- Nearby meters ----
+  /** [withCoordinates] counts every record of the files that has a position, to explain an empty answer. */
+  data class NearbyMeters(val found: Gps.Found, val withCoordinates: Int)
+
+  suspend fun nearby(center: Gps.Point, radiusMeters: Double, importIds: Set<Long>): NearbyMeters = locked { db ->
+    val engine = engine(db)
+    NearbyMeters(
+      Gps.search(engine, Gps.Query(center, radiusMeters), importIds, limit = 30),
+      Gps.recordsWithCoordinates(engine, importIds),
+    )
   }
 
   // ---- Skills packs (local terminology) ----
