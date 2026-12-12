@@ -39,7 +39,7 @@ import java.util.regex.Pattern
 
 /**
  * The real "nearby meters" flow on an emulator, with synthetic records. CI feeds the emulator the position
- * 34.200000,-5.700000. The order matters: the permission is refused first, then granted.
+ * 33.589900,-7.618900 (central Casablanca, so real streets are drawn). The order matters: the permission is refused first, then granted.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class NearbyFlowTest {
@@ -56,9 +56,9 @@ class NearbyFlowTest {
         val file = File(app.cacheDir, "synthetic.csv")
         file.writeText(
           "id;Nom client;compteur;Commune;Latitude;Longitude\n" +
-            "1;CLIENT SEVENTEEN;M17;TEST;34.200153;-5.700000\n" +
-            "2;CLIENT ZERO;M0;TEST;34.200000;-5.700000\n" +
-            "3;CLIENT FAR;M9;TEST;34.300000;-5.700000\n",
+            "1;CLIENT SEVENTEEN;M17;TEST;33.590053;-7.618900\n" +
+            "2;CLIENT ZERO;M0;TEST;33.589900;-7.618900\n" +
+            "3;CLIENT FAR;M9;TEST;33.690000;-7.618900\n",
         )
         app.repository.import(Uri.fromFile(file)) {}
         app.imports.changed()
@@ -185,6 +185,8 @@ class NearbyFlowTest {
     device.click(web[0] + (point.getDouble(0) * density).toInt(), web[1] + (point.getDouble(1) * density).toInt())
     Thread.sleep(1500)
     picture("card")
+    // Meters a few metres apart are offered as a list first.
+    js("(document.getElementById('open')||{}).id||[...document.querySelectorAll('#card .row')].find(r=>r.textContent.includes('M17')).click()")
     js("document.getElementById('open').click()")
     waitFor(text(R.string.record_details), 15_000)
     waitFor("CLIENT SEVENTEEN", 10_000)

@@ -13,7 +13,8 @@ html,body{margin:0;height:100%;background:#1b1f27;font-family:system-ui,sans-ser
 .pan span{background:#fff;color:#0f172a;border-radius:16px;padding:7px 12px;font:600 12px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 #top{left:10px;right:10px;top:10px}
 #top input{flex:1;min-width:0;border-radius:18px}
-#bot{left:10px;bottom:30px;right:54px}
+#bot{left:8px;bottom:26px;right:52px;flex-wrap:nowrap;overflow-x:auto;padding:2px}
+#bot>*{flex:0 0 auto;white-space:nowrap}
 #res{position:absolute;z-index:6;left:10px;right:10px;top:48px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;max-height:45%;overflow:auto}
 #res div,.row{padding:9px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a}
 #card{position:absolute;z-index:7;left:10px;right:10px;bottom:76px;max-height:55%;overflow:auto;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;font-size:13px;color:#0f172a}
@@ -63,13 +64,14 @@ function addLayers(){
  map.addSource('area',{type:'geojson',data:area()});
  map.addLayer({id:'areaf',type:'fill',source:'area',paint:{'fill-color':'#0ea5e9','fill-opacity':.10}});
  map.addLayer({id:'areal',type:'line',source:'area',paint:{'line-color':'#0284c7','line-width':2,'line-dasharray':[2,2]}});
- map.addSource('m',{type:'geojson',data:fc(),cluster:true,clusterRadius:42,clusterMaxZoom:15});
+ // The position is under the meters, as a wide ring: a meter at zero metres stays visible inside it.
+ map.addSource('me',{type:'geojson',data:me()});
+ map.addLayer({id:'me',type:'circle',source:'me',paint:{'circle-color':'rgba(14,165,233,.35)','circle-radius':15,'circle-stroke-width':3,'circle-stroke-color':'#0284c7'}});
+ map.addSource('m',{type:'geojson',data:fc(),cluster:true,clusterRadius:36,clusterMaxZoom:14});
  map.addLayer({id:'mc',type:'circle',source:'m',filter:['has','point_count'],paint:{'circle-color':['step',['get','point_count'],'#2563eb',20,'#7c3aed',100,'#be185d'],'circle-radius':['step',['get','point_count'],16,20,21,100,27],'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
  if(applied!=='blank')map.addLayer({id:'mcn',type:'symbol',source:'m',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':13,'text-font':['Noto Sans Regular'],'text-allow-overlap':true},paint:{'text-color':'#fff'}});
  map.addLayer({id:'mp',type:'circle',source:'m',filter:['!',['has','point_count']],paint:{'circle-color':'#f59e0b','circle-radius':['interpolate',['linear'],['zoom'],12,5,16,8,19,11],'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
  map.addLayer({id:'msel',type:'circle',source:'m',filter:['==',['get','id'],SEL],paint:{'circle-color':'rgba(0,0,0,0)','circle-radius':['interpolate',['linear'],['zoom'],12,10,16,15,19,20],'circle-stroke-width':3,'circle-stroke-color':'#0ea5e9'}});
- map.addSource('me',{type:'geojson',data:me()});
- map.addLayer({id:'me',type:'circle',source:'me',paint:{'circle-color':'#0ea5e9','circle-radius':8,'circle-stroke-width':3,'circle-stroke-color':'#fff'}});
 }
 map.on('style.load',addLayers);
 
@@ -205,6 +207,7 @@ map.on('idle',()=>{
  if(applied!=='blank'&&mode!=='sat')roads=map.queryRenderedFeatures().filter(f=>f.sourceLayer==='transportation').length;
  Amin.report(JSON.stringify({style:applied,meters:count('mp'),clusters:count('mc'),roads,total:M.length}));
 });
+map.once('idle',()=>{const a=document.querySelector('.maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open')}});
 window.amin={update,screenPoint:id=>{const m=M.find(x=>x.id===id||x.num===id),p=map.project(ll(m));return[p.x,p.y]}};
 map.once('load',()=>{update();bot();if(Amin.asked())apply();else ask()});
 })();

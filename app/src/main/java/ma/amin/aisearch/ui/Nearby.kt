@@ -170,7 +170,7 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
           }
         }
       }
-      MeterMap(vm, state, nearby, Modifier.fillMaxWidth().weight(1.4f).padding(top = 6.dp))
+      MeterMap(vm, state, nearby, Modifier.fillMaxWidth().weight(2.2f).padding(top = 6.dp))
       if (ready && nearby.results.isNotEmpty()) {
         LazyColumn(
           Modifier.weight(1f).testTag("nearby_list"),
