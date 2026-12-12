@@ -6,6 +6,8 @@ plugins {
 // A signing key is used only when the builder supplies one (-PaminKeystore=... plus passwords); otherwise the release APK is
 // signed with the debug key, which installs fine for personal use but must not be used to publish updates.
 val aminKeystore = providers.gradleProperty("aminKeystore").orNull
+// The builder (CI) raises this on every build: Android refuses an update whose versionCode is not higher than the installed one.
+val aminVersionCode = providers.gradleProperty("aminVersionCode").orNull?.toIntOrNull() ?: 1
 
 android {
   namespace = "ma.amin.aisearch"
@@ -15,7 +17,7 @@ android {
     applicationId = "ma.amin.aisearch"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
+    versionCode = aminVersionCode
     versionName = "0.1.0"
   }
 
