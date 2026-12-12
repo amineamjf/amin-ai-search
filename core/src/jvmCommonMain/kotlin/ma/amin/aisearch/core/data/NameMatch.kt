@@ -37,10 +37,13 @@ object NameMatch {
     return prev[b.length]
   }
 
-  /** Edits allowed for a word of this length: none under 4 letters, one up to 5, two from 6. */
+  /**
+   * Edits allowed for a word of this length: none under 4 letters, one up to 6, two from 7. Cautious on purpose: two edits in a
+   * six-letter word already make a different name (Alaoui / Alami), so that is not offered.
+   */
   fun allowedEdits(length: Int): Int = when {
     length < 4 -> 0
-    length <= 5 -> 1
+    length <= 6 -> 1
     else -> 2
   }
 
@@ -61,12 +64,25 @@ object NameMatch {
     val fuzzyWords = words.filter { w -> w.any { it.isLetter() } && w.length >= 4 }
     if (fuzzyWords.isEmpty()) return null // nothing a spelling mistake could be in
     val exactWords = words - fuzzyWords.toSet() // short words and numbers must be whole words, as in the exact search
-    val candidateConditions =
-      fuzzyWords.map { Condition(ColumnRef.ANY, CondOp.CONTAINS, it.take(PREFIX)) } +
-        exactWords.map { Condition(ColumnRef.ANY, CondOp.CONTAINS_WORD, it) }
-    val filter = RecordFilter(candidateConditions, importIds)
-    val total = engine.count(filter)
-    val rows = engine.page(filter, emptyList(), 0, MAX_CANDIDATES).rows
+    // Candidates are looked up by the start of ONE typed word (the longest first); every other word is checked in memory. So a
+    // slip inside the first letters of one word does not hide a record as long as another word starts correctly.
+    val order = fuzzyWords.sortedByDescending { it.length }
+    var hits: List<Hit> = emptyList()
+    var total = 0
+    for (lead in order) {
+      val filter = RecordFilter(
+        listOf(Condition(ColumnRef.ANY, CondOp.CONTAINS, lead.take(PREFIX))) + exactWords.map { Condition(ColumnRef.ANY, CondOp.CONTAINS_WORD, it) },
+        importIds,
+      )
+      total = engine.count(filter)
+      if (total == 0) continue
+      hits = rank(engine.page(filter, emptyList(), 0, MAX_CANDIDATES).rows, fuzzyWords)
+      if (hits.isNotEmpty()) break
+    }
+    return Result(hits.sortedByDescending { it.score }.take(limit), total, total > MAX_CANDIDATES)
+  }
+
+  private fun rank(rows: List<MeterRowRecord>, fuzzyWords: List<String>): List<Hit> {
     val hits = ArrayList<Hit>()
     for (r in rows) {
       val tokens = r.cells.flatMapTo(HashSet()) { MeterText.tokens(it.value) }
@@ -92,6 +108,6 @@ object NameMatch {
       val score = sum / fuzzyWords.size
       hits += Hit(r, score, listOf(approximate.copy(score = score)))
     }
-    return Result(hits.sortedByDescending { it.score }.take(limit), total, total > MAX_CANDIDATES)
+    return hits
   }
 }

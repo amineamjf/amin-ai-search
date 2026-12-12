@@ -55,6 +55,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -98,7 +99,10 @@ fun AminRoot(vm: AppViewModel) {
   val message = state.message
   LaunchedEffect(message?.id) {
     if (message != null) {
-      snackbar.showSnackbar(context.getString(message.res, *message.args.toTypedArray()))
+      // A text that cannot be formatted must never close the app: fall back to the bare arguments.
+      val text = runCatching { context.getString(message.res, *message.args.toTypedArray()) }
+        .getOrElse { message.args.joinToString(" ").ifBlank { context.getString(R.string.error_generic, "") } }
+      snackbar.showSnackbar(text)
       vm.consumeMessage()
     }
   }
@@ -272,6 +276,16 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
           Judgement(vm, entry, answer.memoryKey, n.record)
         }
       }
+      is Answer.Approximate -> {
+        Text(stringResource(R.string.approx_title, answer.result.hits.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+        if (answer.result.truncated) Text(stringResource(R.string.approx_truncated), style = MaterialTheme.typography.bodySmall)
+        for (h in answer.result.hits.take(10)) {
+          RecordCard(h.record, q.show, columns, onClick = { vm.showDetail(h.record) })
+          MatchLine(h.matches)
+        }
+        if (answer.result.hits.size > 10) Text(stringResource(R.string.and_more, answer.result.hits.size - 10), style = MaterialTheme.typography.bodySmall)
+        ExportButton(vm, entry.text, state.exporting) { vm.approximateExport(entry.text, answer) }
+      }
       is Answer.Records -> {
         Text(
           if (q.limit != null) stringResource(R.string.showing_n, answer.page.rows.size)
@@ -284,6 +298,7 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
         val shown = if (all) answer.page.rows else answer.page.rows.take(5)
         for (r in shown) {
           RecordCard(r, q.show, columns, onClick = { vm.showDetail(r) })
+          MatchLine(answer.matchOverride[r.rowId] ?: ma.amin.aisearch.core.data.MatchExplainer.explain(r, q.conditions))
           Judgement(vm, entry, answer.memoryKey, r)
         }
         if (answer.page.total > shown.size) {
@@ -702,9 +717,50 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
           }
         }
       }
+      if (c.duplicateKeysFirst > 0 || c.duplicateKeysSecond > 0) {
+        item { Text(stringResource(R.string.compare_repeated, c.duplicateKeysFirst, c.duplicateKeysSecond), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+      }
+      item { Text(stringResource(R.string.compare_scope), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      if (c.onlyInFirstSamples.isNotEmpty()) item { Text(stringResource(R.string.compare_removed_title, c.onlyInFirst), style = MaterialTheme.typography.titleSmall) }
       items(c.onlyInFirstSamples.take(10)) { RecordCard(it, emptyList(), state.columns, { vm.showDetail(it) }, 4) }
+      if (c.onlyInSecondSamples.isNotEmpty()) item { Text(stringResource(R.string.compare_added_title, c.onlyInSecond), style = MaterialTheme.typography.titleSmall) }
       items(c.onlyInSecondSamples.take(10)) { RecordCard(it, emptyList(), state.columns, { vm.showDetail(it) }, 4) }
     }
+    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+    item { DiagnosticsSection(vm) }
+  }
+}
+
+/** Timings of this session (memory only) and the phone's own Arabic-Latin transliteration check. Nothing is sent anywhere. */
+@Composable
+private fun DiagnosticsSection(vm: AppViewModel) {
+  var tick by remember { mutableStateOf(0) }
+  var icu by remember { mutableStateOf<List<ma.amin.aisearch.IcuCheck.Line>?>(null) }
+  val summary = remember(tick) { vm.diagnostics.summary() }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleMedium)
+    if (summary.isEmpty()) Text(stringResource(R.string.diag_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    for (s in summary) {
+      val kind = stringResource(
+        when (s.kind) {
+          ma.amin.aisearch.core.data.DiagKind.IMPORT -> R.string.diag_kind_import
+          ma.amin.aisearch.core.data.DiagKind.SEARCH -> R.string.diag_kind_search
+          ma.amin.aisearch.core.data.DiagKind.ADDRESS -> R.string.diag_kind_address
+          ma.amin.aisearch.core.data.DiagKind.POLICE -> R.string.diag_kind_police
+          ma.amin.aisearch.core.data.DiagKind.GPS -> R.string.diag_kind_gps
+          ma.amin.aisearch.core.data.DiagKind.FUZZY -> R.string.diag_kind_fuzzy
+        },
+      )
+      Text(stringResource(R.string.diag_row, kind, s.count, s.lastMs, s.medianMs, s.maxMs), style = MaterialTheme.typography.bodyMedium)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedButton(onClick = { tick++ }) { Text(stringResource(R.string.diag_refresh)) }
+      OutlinedButton(onClick = { vm.diagnostics.clear(); tick++ }) { Text(stringResource(R.string.diag_clear)) }
+    }
+    Text(stringResource(R.string.icu_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+    Text(stringResource(R.string.icu_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedButton(onClick = { icu = ma.amin.aisearch.IcuCheck.run() }) { Text(stringResource(R.string.icu_run)) }
+    icu?.let { lines -> for (l in lines) SelectionContainer { Text("${l.label}: ${l.result}", style = MaterialTheme.typography.bodySmall) } }
   }
 }
 

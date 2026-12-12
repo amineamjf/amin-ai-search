@@ -109,6 +109,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch { refreshMemorySize() }
   }
 
+  val diagnostics get() = repository.diagnostics
+
   fun showTab(tab: Tab) = _state.update { it.copy(tab = tab) }
   fun consumeMessage() = _state.update { it.copy(message = null) }
   fun showDetail(record: MeterRowRecord?) = _state.update { it.copy(detail = record) }
@@ -347,8 +349,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val s = _state.value
     val q = answer.question
     val columns = (q.show + s.columns.map { it.ref }).distinct()
-    val ids = if (q.limit != null) answer.page.rows.map { it.rowId } else null
+    // What is on screen is exactly what is exported whenever the screen holds every match (or the question asked for the first N): the
+    // listed rows, in the listed order. Only when more matches exist than were loaded are all of them exported, from the same conditions.
+    val complete = answer.page.rows.size >= answer.page.total
+    val ids = if (q.limit != null || complete || answer.matchOverride.isNotEmpty()) answer.page.rows.map { it.rowId } else null
     return ExportRequest(title, RecordFilter(q.conditions, s.selected), q.sort, columns, rowIds = ids)
+  }
+
+  /** The export of approximate matches: exactly the records listed, in the order listed. */
+  fun approximateExport(title: String, answer: Answer.Approximate): ExportRequest {
+    val s = _state.value
+    val columns = (answer.question.show + s.columns.map { it.ref }).distinct()
+    return ExportRequest(title, RecordFilter(emptyList(), s.selected), emptyList(), columns, rowIds = answer.result.hits.map { it.record.rowId })
   }
 
   fun export(uri: Uri, format: ExportFormat, request: ExportRequest, labels: MeterExportLabels, generatedAt: String) {
@@ -376,7 +388,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  private fun message(res: Int, t: Throwable? = null) = _state.update { it.copy(message = UiMessage(res, listOfNotNull(t?.message))) }
+  private fun message(res: Int, t: Throwable? = null) = _state.update { it.copy(message = UiMessage(res, listOf(describe(t)))) }
+
+  /**
+   * Always one argument for the "%1$s" of the error texts. An exception without a message used to give none, and the missing
+   * argument made formatting the text itself crash the app. Falls back to the cause, then to the exception's name.
+   */
+  private fun describe(t: Throwable?): String {
+    var e: Throwable? = t
+    while (e != null) {
+      e.message?.takeIf { it.isNotBlank() }?.let { return it }
+      e = e.cause
+    }
+    return t?.javaClass?.simpleName.orEmpty()
+  }
 }
 
 // Resource ids are looked up here so the view model stays free of Compose.

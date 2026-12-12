@@ -25,6 +25,8 @@ import ma.amin.aisearch.core.data.QuestionParser
 import ma.amin.aisearch.core.data.RecordFilter
 import ma.amin.aisearch.core.data.RecordPage
 import ma.amin.aisearch.core.data.RecordQueryEngine
+import ma.amin.aisearch.core.data.DiagKind
+import ma.amin.aisearch.core.data.Diagnostics
 import ma.amin.aisearch.core.data.SearchMemory
 import ma.amin.aisearch.core.data.SortSpec
 import ma.amin.aisearch.core.data.Verdict
@@ -77,6 +79,7 @@ class AminRepository(private val context: Context) {
 
   /** Imports one XLSX or CSV file. The copy needs free space; the database grows to roughly 10x the file's size. */
   suspend fun import(uri: Uri, onProgress: (rows: Int) -> Unit): MeterImportResult = locked { db ->
+    val started = System.nanoTime()
     val name = displayName(uri)
     val job = currentCoroutineContext()
     val kind = formatOf(name, context.contentResolver.getType(uri))
@@ -98,6 +101,7 @@ class AminRepository(private val context: Context) {
       }
       // One import is one large transaction; fold the write-ahead log back into the database so it does not stay on disk.
       runCatching { db.query("PRAGMA wal_checkpoint(TRUNCATE)") {} }
+      diagnostics.add(Diagnostics.Entry(DiagKind.IMPORT, (System.nanoTime() - started) / 1_000_000, result.rowCount, name))
       result
     } finally {
       temp.delete()
@@ -120,10 +124,24 @@ class AminRepository(private val context: Context) {
   suspend fun rows(ids: List<Long>): List<MeterRowRecord> = locked { MeterWorkbookStore(it).rows(ids) }
 
   /** Reads a question with the columns of [importIds] and answers it. */
+  /** Timings of this session's imports and searches, in memory only (see [Diagnostics]). */
+  val diagnostics = Diagnostics()
+
   suspend fun ask(text: String, importIds: Set<Long>): Answer = locked { db ->
+    val started = System.nanoTime()
     val engine = engine(db)
     val question = QuestionParser(engine.columns(importIds)).parse(text)
-    QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
+    val answer = QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
+    val kind = if (answer is Answer.Approximate) DiagKind.FUZZY else Diagnostics.classify(text)
+    val rows = when (answer) {
+      is Answer.Records -> answer.page.total
+      is Answer.Approximate -> answer.result.hits.size
+      is Answer.Nearby -> answer.results.size
+      is Answer.Count -> answer.count
+      else -> 0
+    }
+    diagnostics.add(Diagnostics.Entry(kind, (System.nanoTime() - started) / 1_000_000, rows))
+    answer
   }
 
   /** Re-runs an already understood question (for example after the person removed one of its conditions). */
@@ -166,15 +184,38 @@ class AminRepository(private val context: Context) {
   }
 
   /** Writes the export to a document the person chose (Storage Access Framework). Returns the number of records written. */
-  suspend fun export(uri: Uri, format: ExportFormat, request: ExportRequest, labels: MeterExportLabels, generatedAt: String): Int =
-    locked { db ->
+  /**
+   * The file is first written completely to a temporary file (the only part that holds the database), then copied to the place the
+   * person chose. A failure while building it never touches that destination, and a slow or refused destination never blocks searches.
+   */
+  suspend fun export(uri: Uri, format: ExportFormat, request: ExportRequest, labels: MeterExportLabels, generatedAt: String): Int {
+    val temp = File.createTempFile("export-", "." + format.extension, context.cacheDir)
+    try {
+      val count = locked { db -> build(db, temp, format, request, labels, generatedAt) }
+      withContext(Dispatchers.IO) {
+        val out = try {
+          context.contentResolver.openOutputStream(uri, "wt")
+        } catch (e: SecurityException) {
+          throw IOException("no permission to write to the chosen location", e)
+        } catch (e: java.io.FileNotFoundException) {
+          throw IOException("the chosen location cannot be written", e)
+        } ?: throw IOException("the chosen location cannot be opened for writing")
+        out.use { o -> temp.inputStream().use { it.copyTo(o, 1 shl 16) } }
+      }
+      return count
+    } finally {
+      temp.delete()
+    }
+  }
+
+  private fun build(db: Db, target: File, format: ExportFormat, request: ExportRequest, labels: MeterExportLabels, generatedAt: String): Int =
+    run {
       val engine = engine(db)
       val columns = request.columns.ifEmpty { engine.columns(request.filter.importIds).map { it.ref } }
       val names = columns.map { it.label.ifBlank { it.field?.key ?: it.nameKey.orEmpty() } }
       val header = (if (request.includeSource) listOf(labels.file, labels.sheet, labels.row) else emptyList()) + names
       val (count, rows) = exportRows(db, request, columns, labels)
-      val out: OutputStream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no output stream")
-      out.buffered(1 shl 16).use { stream ->
+      target.outputStream().buffered(1 shl 16).use { stream ->
         when (format) {
           ExportFormat.XLSX -> MeterExport.writeXlsxSheets(listOf(MeterExportSheet(request.title, header, count, rows)), stream, labels.rtl)
           ExportFormat.CSV -> MeterExport.writeCsvRows(header, rows, stream)

@@ -192,6 +192,30 @@ fun RecordCard(
   }
 }
 
+/** Why a record matched, in plain words. Only an EXACT line says "exact"; approximate ones say so. */
+@Composable
+fun MatchLine(infos: List<ma.amin.aisearch.core.data.MatchInfo>) {
+  for (m in infos.take(3)) {
+    val column = m.column.orEmpty()
+    val value = m.value.orEmpty()
+    val text = when (m.kind) {
+      ma.amin.aisearch.core.data.MatchKind.EXACT -> stringResource(R.string.match_exact, column, value)
+      ma.amin.aisearch.core.data.MatchKind.NORMALIZED -> stringResource(R.string.match_normalized, column, value)
+      ma.amin.aisearch.core.data.MatchKind.EDGE -> stringResource(R.string.match_edge, column, value)
+      ma.amin.aisearch.core.data.MatchKind.WORD -> stringResource(R.string.match_word, column)
+      ma.amin.aisearch.core.data.MatchKind.PARTIAL -> stringResource(R.string.match_partial, column)
+      ma.amin.aisearch.core.data.MatchKind.POLICE -> stringResource(R.string.match_police, m.query.orEmpty(), value, m.detail.orEmpty())
+      ma.amin.aisearch.core.data.MatchKind.APPROXIMATE -> stringResource(R.string.match_approx, ((m.score ?: 0.0) * 100).toInt().toString() + "%", column, value)
+      ma.amin.aisearch.core.data.MatchKind.GPS -> stringResource(R.string.gps_nearby, (m.meters ?: 0.0).toInt())
+    }
+    val approximate = m.kind == ma.amin.aisearch.core.data.MatchKind.APPROXIMATE || m.kind == ma.amin.aisearch.core.data.MatchKind.PARTIAL
+    Text(
+      text, style = MaterialTheme.typography.labelSmall,
+      color = if (approximate) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+    )
+  }
+}
+
 /** Every field of one record, selectable, with copy and share. */
 @Composable
 fun RecordDetailDialog(record: MeterRowRecord, onDismiss: () -> Unit) {
