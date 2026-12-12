@@ -225,13 +225,18 @@ class NearbyFlowTest {
       Thread.sleep(3000)
       // A new page: nothing left in memory from before.
       MapBridge.lastReport = ""
+      val asked = java.util.concurrent.atomic.AtomicInteger()
+      MapTiles.trace = { if (asked.incrementAndGet() <= 40) Log.i("SHOT", "waiting for: request $it") }
       compose.activityRule.scenario.recreate()
+      Log.i("SHOT", "waiting for: page reloading")
       waitForMap("streets with the network off") {
         it.getString("style") == "plan" && it.getInt("roads") > 0 && it.getInt("meters") >= 1
       }
       Thread.sleep(3000)
       picture("nonetwork")
     } finally {
+      MapTiles.trace = null
+      Log.i("SHOT", "waiting for: page errors ${js("JSON.stringify(amin.errors)+' rtl='+maplibregl.getRTLTextPluginStatus()")}")
       shell("svc wifi enable")
       shell("svc data enable")
     }

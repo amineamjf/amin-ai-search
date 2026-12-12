@@ -46,9 +46,19 @@ const GLYPHS='https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 const BLANK={version:8,glyphs:GLYPHS,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ecf1'}}]};
 const SAT={version:8,glyphs:GLYPHS,sources:{b:{type:'raster',tiles:[ESRI],tileSize:256,maxzoom:18,attribution:'Esri World Imagery'}},layers:[{id:'b',type:'raster',source:'b'}]};
 
+// The map library fetches tiles from a background worker. They are handed to the page's own thread instead, so every
+// request goes through the app's cache: what was seen or downloaded then draws without a network.
+maplibregl.addProtocol('amin',async function(p,abort){
+ const r=await fetch('https://'+p.url.slice(7),{signal:abort.signal});
+ if(!r.ok)throw new Error(r.status+' '+p.url.slice(7));
+ return {data:p.type==='json'?await r.json():p.type==='string'?await r.text():await r.arrayBuffer()};
+});
+const viaApp=url=>url.startsWith('https://')&&!url.startsWith('https://amin.local/')?{url:'amin://'+url.slice(8)}:{url};
+const errors=[];
+
 let mode='plan',applied='blank',M=[],version=-1,ST={},SEL='';
 $('#q').placeholder=T.search;
-const map=new maplibregl.Map({container:'map',style:BLANK,center:[-5.71,34.22],zoom:12,maxPitch:75,attributionControl:{compact:true}});
+const map=new maplibregl.Map({container:'map',style:BLANK,center:[-5.71,34.22],zoom:12,maxPitch:75,transformRequest:viaApp,attributionControl:{compact:true}});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
 map.addControl(new maplibregl.ScaleControl({maxWidth:90,unit:'metric'}),'bottom-left');
 
@@ -74,6 +84,7 @@ function addLayers(){
  map.addLayer({id:'msel',type:'circle',source:'m',filter:['==',['get','id'],SEL],paint:{'circle-color':'rgba(0,0,0,0)','circle-radius':['interpolate',['linear'],['zoom'],12,10,16,15,19,20],'circle-stroke-width':3,'circle-stroke-color':'#0ea5e9'}});
 }
 map.on('style.load',addLayers);
+map.on('error',e=>{if(errors.length<12)errors.push(String(e&&e.error&&e.error.message||e))});
 
 // Layers: the street style and the satellite pictures come from the cache, or from the internet when allowed.
 async function apply(){
@@ -208,7 +219,7 @@ map.on('idle',()=>{
  Amin.report(JSON.stringify({style:applied,meters:count('mp'),clusters:count('mc'),roads,total:M.length}));
 });
 map.once('idle',()=>{const a=document.querySelector('.maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open')}});
-window.amin={update,screenPoint:id=>{const m=M.find(x=>x.id===id||x.num===id),p=map.project(ll(m));return[p.x,p.y]}};
+window.amin={errors,update,screenPoint:id=>{const m=M.find(x=>x.id===id||x.num===id),p=map.project(ll(m));return[p.x,p.y]}};
 map.once('load',()=>{update();bot();if(Amin.asked())apply();else ask()});
 })();
 </script></body></html>

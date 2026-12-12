@@ -19,6 +19,9 @@ object MapTiles {
   private const val KEEP_BYTES = 750L * 1024 * 1024
   private var writes = 0
 
+  /** Set only by the on-device tests, to see what the page asked for and how it was answered. */
+  @Volatile var trace: ((String) -> Unit)? = null
+
   private fun prefs(c: Context) = c.getSharedPreferences("map", Context.MODE_PRIVATE)
 
   /** Null until the person has answered. */
@@ -50,7 +53,9 @@ object MapTiles {
     val uri = request.url
     if (uri.scheme != "https" && uri.scheme != "http") return null
     if (uri.scheme != "https" || !provider(uri.host) || request.method != "GET") return missing()
-    return runCatching { load(c, uri.toString()) }.getOrElse { missing() }
+    val answer = runCatching { load(c, uri.toString()) }.getOrElse { missing() }
+    trace?.invoke("${answer.statusCode} ${uri.path}")
+    return answer
   }
 
   private fun load(c: Context, url: String): WebResourceResponse {
