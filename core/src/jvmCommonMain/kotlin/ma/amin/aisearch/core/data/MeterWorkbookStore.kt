@@ -99,6 +99,9 @@ data class MeterCompareReport(
   val onlyInFirstSamples: List<MeterRowRecord>,
   val onlyInSecondSamples: List<MeterRowRecord>,
   val changedSamples: List<MeterChange>,
+  /** Keys that appear on more than one row inside one file. Such a key is compared once (its first row): the report says how many. */
+  val duplicateKeysFirst: Int = 0,
+  val duplicateKeysSecond: Int = 0,
 )
 
 /**
@@ -619,6 +622,22 @@ class MeterWorkbookStore(private val db: Db) {
             field.key, importId,
           )
         }
+        val dupCounts = listOf(firstImportId, secondImportId).map { importId ->
+          db.long(
+            """
+            SELECT COUNT(*) FROM (
+              SELECT c.value_key
+              FROM meter_sheets s
+              JOIN meter_columns k ON k.sheet_id = s.id AND k.field = ?
+              JOIN meter_rows r ON r.sheet_id = s.id AND r.kind = 0
+              JOIN meter_cells c ON c.row_id = r.id AND c.column_index = k.column_index
+              WHERE s.import_id = ? AND c.value_key <> ''
+              GROUP BY c.value_key HAVING COUNT(DISTINCT r.id) > 1
+            )
+            """.trimIndent(),
+            field.key, importId,
+          )?.toInt() ?: 0
+        }
         val onlyA = db.long("SELECT COUNT(*) FROM temp.meter_cmp_a a WHERE NOT EXISTS (SELECT 1 FROM temp.meter_cmp_b b WHERE b.k = a.k)")?.toInt() ?: 0
         val onlyB = db.long("SELECT COUNT(*) FROM temp.meter_cmp_b b WHERE NOT EXISTS (SELECT 1 FROM temp.meter_cmp_a a WHERE a.k = b.k)")?.toInt() ?: 0
         val changedWhere =
@@ -671,6 +690,8 @@ class MeterWorkbookStore(private val db: Db) {
           onlyInFirstSamples = rows(onlyASamples),
           onlyInSecondSamples = rows(onlyBSamples),
           changedSamples = changes,
+          duplicateKeysFirst = dupCounts[0],
+          duplicateKeysSecond = dupCounts[1],
         )
       } finally {
         db.exec("DROP TABLE IF EXISTS temp.meter_cmp_a")

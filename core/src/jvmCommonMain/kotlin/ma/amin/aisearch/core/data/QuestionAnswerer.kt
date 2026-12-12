@@ -13,7 +13,11 @@ sealed class Answer {
     val memoryKey: String? = null,
     /** What the person said before about the records of [page], by row id. */
     val verdicts: Map<Long, Verdict> = emptyMap(),
+    /** Why specific records matched, when the conditions alone do not say (for example a Police number). Keyed by row id. */
+    val matchOverride: Map<Long, List<MatchInfo>> = emptyMap(),
   ) : Answer()
+  /** Spelling-similar records, offered only because nothing matched exactly. Never exact matches. */
+  data class Approximate(override val question: ParsedQuestion, val result: NameMatch.Result) : Answer()
   data class Count(override val question: ParsedQuestion, val count: Int, val relaxed: Boolean = false) : Answer()
   data class Groups(override val question: ParsedQuestion, val report: GroupReport) : Answer()
   /** Records near a GPS position, nearest first, each with its distance (see [Gps]). */
@@ -47,6 +51,10 @@ class QuestionAnswerer(private val engine: RecordQueryEngine, private val memory
       return Answer.Records(
         question.copy(conditions = conds, intent = Intent.LIST), RecordPage(ordered, ordered.size, 0),
         memoryKey = memoryKey, verdicts = verdicts(ordered, picks),
+        matchOverride = ordered.associate { r ->
+          val meter = r.cells.firstOrNull { it.field == MeterField.METER && it.value.isNotBlank() }
+          r.rowId to listOf(MatchInfo(MatchKind.POLICE, meter?.columnName, meter?.value, q.police, detail = r.valueOf(MeterField.REGION)))
+        },
       )
     }
     Gps.parse(question.text)?.let { q ->
@@ -82,6 +90,8 @@ class QuestionAnswerer(private val engine: RecordQueryEngine, private val memory
               return records(r, if (r.limit != null) p.copy(total = minOf(p.total, r.limit)) else p, true, memoryKey, importIds, limit)
             }
           }
+          // Last resort: similar spellings, shown as approximate and never as exact matches.
+          NameMatch.search(engine, question.conditions, importIds)?.takeIf { it.hits.isNotEmpty() }?.let { return Answer.Approximate(question, it) }
         }
         records(question, capped, false, memoryKey, importIds, limit)
       }
