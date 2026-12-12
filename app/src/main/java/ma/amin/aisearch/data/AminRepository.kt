@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import android.util.Xml
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import ma.amin.aisearch.core.data.Gps
+import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
 import ma.amin.aisearch.core.data.ColumnRef
@@ -141,7 +142,10 @@ class AminRepository(private val context: Context) {
     val columns = engine.columns(importIds)
     val skills = runCatching { SkillStore(db).activeSet() }.getOrNull()
     val question = if (skills == null || skills.isEmpty) QuestionParser(columns).parse(text) else skills.parse(text, columns)
-    val answer = QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
+    // A question about a term of an approved pack is answered from its glossary; anything else searches the records.
+    val definition = skills?.define(text)
+    val answer = if (definition != null) Answer.Glossary(question, definition)
+    else QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
     val kind = if (answer is Answer.Approximate) DiagKind.FUZZY else Diagnostics.classify(text)
     val rows = when (answer) {
       is Answer.Records -> answer.page.total
@@ -153,6 +157,11 @@ class AminRepository(private val context: Context) {
     diagnostics.add(Diagnostics.Entry(kind, (System.nanoTime() - started) / 1_000_000, rows))
     answer
   }
+
+  // ---- Map ----
+  suspend fun mapMeters(importIds: Set<Long>): MapData.Points = locked { MapData.load(engine(it), importIds) }
+
+  suspend fun record(rowId: Long): MeterRowRecord? = locked { MeterWorkbookStore(it).rows(listOf(rowId)).firstOrNull() }
 
   // ---- Nearby meters ----
   /** [withCoordinates] counts every record of the files that has a position, to explain an empty answer. */

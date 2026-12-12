@@ -83,7 +83,7 @@ class SkillsTest {
 
   @Test fun synonymsWidenWordsButNeverNumbers() {
     val set = SkillSet(listOf(SkillPackCodec.parse(json(""","synonyms":[{"terms":["imm","immeuble"]}]"""))))
-    val q = set.apply(ParsedQuestion("imm 4", Intent.LIST, listOf(Condition(ColumnRef.ANY, CondOp.CONTAINS, "imm 4"))), "imm 4")
+    val q = set.widen(ParsedQuestion("imm 4", Intent.LIST, listOf(Condition(ColumnRef.ANY, CondOp.CONTAINS, "imm 4"))))
     val any = q.conditions.single { it.op == CondOp.CONTAINS_ANY }
     assertTrue(any.values.containsAll(listOf("imm", "immeuble")))
     assertTrue(q.conditions.any { it.value == "4" && it.op == CondOp.CONTAINS })
@@ -127,5 +127,93 @@ class SkillsTest {
     assertEquals(1, store.activeSet().packs.size)
     store.delete("t1")
     assertTrue(store.list().isEmpty())
+  }
+
+  private fun pack(extra: String, id: String = "t1", version: String = "1.0") = SkillPackCodec.parse(json(extra, id, version))
+
+  @Test fun thePromptExampleIsAValidPackAndPassesItsOwnTests() {
+    val p = SkillPackCodec.parse(SkillPrompt.EXAMPLE)
+    val failed = SkillTests.run(p, columns).filter { !it.passed }
+    assertTrue(failed.joinToString { it.example.question + ": " + it.problems }, failed.isEmpty())
+    assertEquals(p, SkillPackCodec.parse(SkillPackCodec.toJson(p)))
+  }
+
+  @Test fun thePromptCarriesColumnTitlesButNoRecords() {
+    val text = SkillPrompt.build(columns.map { it.name })
+    assertTrue("Adresse" in text)
+    for (value in listOf("Karim", "000201", "K-2001", "0611223344", "HAY SALAM")) assertFalse(value, value in text)
+  }
+
+  @Test fun aPackPastedWithFencesIsRead() {
+    val pasted = "Here is your pack:\n```json\n" + json() + "\n```\nTell me if you want more."
+    assertEquals("t1", SkillPackCodec.parse(SkillPackCodec.extract(pasted)).id)
+  }
+
+  @Test fun nothingImportedIsUsedBeforeApproval() {
+    val store = SkillStore(db)
+    store.propose(pack(""","synonyms":[{"terms":["imm","immeuble"]}]"""))
+    assertEquals(1, store.pending().size)
+    assertTrue(store.list().isEmpty())
+    assertTrue(store.activeSet().isEmpty)
+    store.approve("t1", activate = false)
+    assertTrue(store.pending().isEmpty())
+    assertFalse(store.list().single().active)
+  }
+
+  @Test fun anUpdateOfAnActivePackWaitsForApprovalAndCanBeRolledBack() {
+    val store = SkillStore(db)
+    store.propose(pack(""","synonyms":[{"terms":["imm","immeuble"]}]"""))
+    store.approve("t1", activate = true)
+    store.propose(pack(""","synonyms":[{"terms":["res","residence"]}]""", version = "1.1"))
+    assertEquals("1.0", store.activeSet().packs.single().version)
+    store.approve("t1", activate = false)
+    assertEquals("1.1", store.activeSet().packs.single().version)
+    store.restore(store.versions("t1").single { it.version == "1.0" })
+    assertEquals("1.0", store.activeSet().packs.single().version)
+    assertEquals(listOf("imm", "immeuble"), store.activeSet().packs.single().synonyms.single().terms)
+  }
+
+  @Test fun aRejectedProposalChangesNothing() {
+    val store = SkillStore(db)
+    store.propose(pack(""))
+    store.reject("t1")
+    assertTrue(store.pending().isEmpty())
+    assertTrue(store.list().isEmpty())
+    assertTrue(store.versions("t1").isEmpty())
+  }
+
+  @Test fun expressionsOfSeveralWordsTriggerRulesInFourLanguages() {
+    val set = SkillSet(listOf(pack(""","searchRules":[{"anyWords":["أحادي الطور","طور واحد","courant monophasé","single phase"],"field":"meter_type","op":"contains","value":"monophas"}]""")))
+    for (q in listOf("العدادات أحادي الطور", "عطيني طور واحد", "les compteurs courant monophasé", "single phase meters")) {
+      val parsed = set.parse(q, columns)
+      assertTrue(q, parsed.conditions.any { it.column.field == MeterField.METER_TYPE && it.value == "monophas" })
+      assertEquals(q, 1, parsed.conditions.size)
+    }
+  }
+
+  @Test fun intentAndQuestionWordsOfSeveralWords() {
+    val set = SkillSet(listOf(pack(""","intentWords":[{"intent":"COUNT","words":["قداش من"]}],"fieldMappings":[{"field":"phone","questionWords":["numero gsm"]}]""")))
+    assertEquals(Intent.COUNT, set.parse("قداش من عداد", columns).intent)
+    assertTrue(set.parse("numero gsm de Karim Bennani", columns).show.any { it.field == MeterField.PHONE })
+  }
+
+  @Test fun definitionsAnswerOnlyForExactGlossaryTerms() {
+    val set = SkillSet(listOf(pack(""","glossary":[{"term":"disjoncteur","definition":"Coupe le courant.","equivalents":["ديجونكتور","breaker"]}]""")))
+    for (q in listOf("ما معنى ديجونكتور؟", "شنو هو disjoncteur", "c'est quoi un disjoncteur ?", "what is breaker")) {
+      assertEquals(q, "disjoncteur", set.define(q)?.entry?.term)
+    }
+    assertEquals(null, set.define("what is the phone of Karim Bennani"))
+    assertEquals(null, set.define("disjoncteur"))
+  }
+
+  @Test fun exactNumbersStayExactWithAPackActive() {
+    val set = SkillSet(listOf(pack(""","synonyms":[{"terms":["imm","immeuble"]}]""")))
+    val q = set.parse("000201", columns)
+    assertTrue(q.conditions.all { it.op == CondOp.EQUALS && it.value == "000201" })
+  }
+
+  @Test fun longNumbersInAPackAreFlagged() {
+    assertEquals(listOf("0611223344"), pack(""","description":"call 0611223344"""").suspiciousNumbers())
+    assertTrue(SkillPackCodec.parse(SkillPrompt.EXAMPLE).suspiciousNumbers().isEmpty())
   }
 }

@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ma.amin.aisearch.AminApp
 import ma.amin.aisearch.core.data.Gps
+import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.data.LocationFinder
 import ma.amin.aisearch.data.LocationFix
 import ma.amin.aisearch.core.data.SkillException
@@ -68,7 +69,7 @@ data class DataView(
 /** A short message for the snackbar: a string resource plus arguments. */
 data class UiMessage(val res: Int, val args: List<Any> = emptyList(), val id: Long = System.nanoTime())
 
-enum class NearbyPhase { LOCATING, READY, DENIED, LOCATION_OFF, NO_FIX, FAILED }
+enum class NearbyPhase { BROWSE, LOCATING, READY, DENIED, LOCATION_OFF, NO_FIX, FAILED }
 
 /** The "nearby meters" screen. The position stays in memory only; it is never written anywhere. */
 data class NearbyState(
@@ -108,6 +109,9 @@ data class UiState(
   /** Pack being edited: id and its JSON text. */
   val skillEdit: Pair<String, String>? = null,
   val nearby: NearbyState? = null,
+  /** The meters drawn on the map, loaded when the map opens. [mapVersion] changes with them. */
+  val mapMeters: MapData.Points? = null,
+  val mapVersion: Int = 0,
 ) {
   val filter: RecordFilter get() = RecordFilter(data.conditions, selected)
 
@@ -222,11 +226,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   private var locateJob: Job? = null
   private var nearbyJob: Job? = null
 
+  /** The map of all meters, without asking for the position. */
+  fun openMap() {
+    closeNearby()
+    _state.update { it.copy(nearby = NearbyState(phase = NearbyPhase.BROWSE)) }
+    loadMapMeters()
+  }
+
+  private fun loadMapMeters() {
+    viewModelScope.launch {
+      try {
+        val points = repository.mapMeters(_state.value.selected)
+        _state.update { it.copy(mapMeters = points, mapVersion = it.mapVersion + 1) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        message(R_ERROR_GENERIC, t)
+      }
+    }
+  }
+
+  /** A meter chosen on the map opens the same record details as everywhere else. */
+  fun showRecord(rowId: Long) {
+    viewModelScope.launch { runCatching { repository.record(rowId) }.getOrNull()?.let { showDetail(it) } }
+  }
+
   /** Called once the permission is known to be granted. */
   fun locateNearby(precise: Boolean) {
     locateJob?.cancel()
     nearbyJob?.cancel()
     val radius = _state.value.nearby?.radius ?: 100
+    loadMapMeters()
     _state.update { it.copy(nearby = NearbyState(radius = radius, coarseOnly = !precise, refining = true)) }
     if (!LocationFinder.isEnabled(app)) {
       updateNearby { it.copy(phase = NearbyPhase.LOCATION_OFF, refining = false) }
@@ -250,6 +280,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   fun nearbyDenied() {
     locateJob?.cancel()
     nearbyJob?.cancel()
+    loadMapMeters()
     _state.update { it.copy(nearby = NearbyState(phase = NearbyPhase.DENIED)) }
   }
 
@@ -261,7 +292,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   fun closeNearby() {
     locateJob?.cancel()
     nearbyJob?.cancel()
-    _state.update { it.copy(nearby = null) }
+    _state.update { it.copy(nearby = null, mapMeters = null) }
   }
 
   private fun searchNearby() {

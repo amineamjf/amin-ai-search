@@ -7,3 +7,7 @@ local.properties
 *.jks
 captures/
 .cxx/
+
+# fetched by tools/fetch_map_library.sh
+app/src/main/assets/map/maplibre-gl.*
+app/src/main/assets/map/rtl.js

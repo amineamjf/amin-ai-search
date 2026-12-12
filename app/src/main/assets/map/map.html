@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- Ported from the owner's Meter Proof app (assets/map3d/map3d.html): MapLibre, layers, tilt, clustering, search,
+     area download. Amin AI adds its own records, the position and radius of "nearby", and opens its record details. -->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+html,body{margin:0;height:100%;background:#1b1f27;font-family:system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+.pan{position:absolute;z-index:5;display:flex;gap:6px;flex-wrap:wrap}
+.pan button,.pan input{font:600 13px system-ui;border:1px solid #cbd5e1;border-radius:16px;padding:7px 12px;background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(0,0,0,.3);margin:0}
+.pan button.on{background:#0f4c9c;color:#fff;border-color:#0f4c9c}
+.pan span{background:#fff;color:#0f172a;border-radius:16px;padding:7px 12px;font:600 12px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#top{left:10px;right:10px;top:10px}
+#top input{flex:1;min-width:0;border-radius:18px}
+#bot{left:10px;bottom:30px;right:54px}
+#res{position:absolute;z-index:6;left:10px;right:10px;top:48px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;max-height:45%;overflow:auto}
+#res div,.row{padding:9px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a}
+#card{position:absolute;z-index:7;left:10px;right:10px;bottom:76px;max-height:55%;overflow:auto;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;font-size:13px;color:#0f172a}
+#card h3{margin:0 0 4px;font-size:15px}
+#card button,#ask button{margin:8px 8px 0 0;font:600 13px system-ui;border:0;border-radius:14px;padding:8px 14px;background:#0f4c9c;color:#fff}
+#card button.g,#ask button.g{background:#e2e8f0;color:#0f172a}
+#ask{position:absolute;z-index:9;left:14px;right:14px;top:56px;background:#fff;color:#0f172a;border-radius:14px;padding:14px;box-shadow:0 3px 14px rgba(0,0,0,.45);display:none;font-size:13px;line-height:1.5}
+#msg,#prog{position:absolute;z-index:8;left:10px;right:10px;bottom:120px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 12px;text-align:center;font-size:13px;display:none}
+</style></head><body>
+<div id="map"></div>
+<div class="pan" id="top"><input id="q" autocomplete="off"></div>
+<div id="res"></div>
+<div class="pan" id="bot"></div>
+<div id="card"></div><div id="ask"></div><div id="msg"></div><div id="prog"></div>
+<script src="maplibre-gl.js"></script>
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const T=JSON.parse(Amin.strings());
+document.documentElement.lang=T.lang; document.documentElement.dir=T.lang==='ar'?'rtl':'ltr';
+const say=(t,ms)=>{const e=$('#msg');e.textContent=t;e.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>e.style.display='none',ms||4000)};
+if(typeof maplibregl==='undefined'){say(T.nolib,60000);Amin.report('{"nolib":true}');return}
+try{maplibregl.setRTLTextPlugin('https://amin.local/rtl.js',true).catch(function(){})}catch(e){}
+
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const LIBERTY='https://tiles.openfreemap.org/styles/liberty';
+const GLYPHS='https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+const BLANK={version:8,glyphs:GLYPHS,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ecf1'}}]};
+const SAT={version:8,glyphs:GLYPHS,sources:{b:{type:'raster',tiles:[ESRI],tileSize:256,maxzoom:18,attribution:'Esri World Imagery'}},layers:[{id:'b',type:'raster',source:'b'}]};
+
+let mode='plan',applied='blank',M=[],version=-1,ST={},SEL='';
+$('#q').placeholder=T.search;
+const map=new maplibregl.Map({container:'map',style:BLANK,center:[-5.71,34.22],zoom:12,maxPitch:75,attributionControl:{compact:true}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+map.addControl(new maplibregl.ScaleControl({maxWidth:90,unit:'metric'}),'bottom-left');
+
+const ll=m=>[m.lon,m.lat];
+const fc=()=>({type:'FeatureCollection',features:M.map(m=>({type:'Feature',properties:{id:m.id},geometry:{type:'Point',coordinates:ll(m)}}))});
+const empty={type:'FeatureCollection',features:[]};
+function ring(me,r){const p=[],k=Math.cos(me.lat*Math.PI/180);for(let i=0;i<=64;i++){const a=i/64*2*Math.PI;p.push([me.lon+r*Math.cos(a)/(111320*k),me.lat+r*Math.sin(a)/111320])}return p}
+const area=()=>ST.me&&ST.radius?{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring(ST.me,ST.radius)]}}]}:empty;
+const me=()=>ST.me?{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[ST.me.lon,ST.me.lat]}}]}:empty;
+
+function addLayers(){
+ if(map.getSource('m'))return;
+ map.addSource('area',{type:'geojson',data:area()});
+ map.addLayer({id:'areaf',type:'fill',source:'area',paint:{'fill-color':'#0ea5e9','fill-opacity':.10}});
+ map.addLayer({id:'areal',type:'line',source:'area',paint:{'line-color':'#0284c7','line-width':2,'line-dasharray':[2,2]}});
+ map.addSource('m',{type:'geojson',data:fc(),cluster:true,clusterRadius:42,clusterMaxZoom:15});
+ map.addLayer({id:'mc',type:'circle',source:'m',filter:['has','point_count'],paint:{'circle-color':['step',['get','point_count'],'#2563eb',20,'#7c3aed',100,'#be185d'],'circle-radius':['step',['get','point_count'],16,20,21,100,27],'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
+ if(applied!=='blank')map.addLayer({id:'mcn',type:'symbol',source:'m',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':13,'text-font':['Noto Sans Regular'],'text-allow-overlap':true},paint:{'text-color':'#fff'}});
+ map.addLayer({id:'mp',type:'circle',source:'m',filter:['!',['has','point_count']],paint:{'circle-color':'#f59e0b','circle-radius':['interpolate',['linear'],['zoom'],12,5,16,8,19,11],'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
+ map.addLayer({id:'msel',type:'circle',source:'m',filter:['==',['get','id'],SEL],paint:{'circle-color':'rgba(0,0,0,0)','circle-radius':['interpolate',['linear'],['zoom'],12,10,16,15,19,20],'circle-stroke-width':3,'circle-stroke-color':'#0ea5e9'}});
+ map.addSource('me',{type:'geojson',data:me()});
+ map.addLayer({id:'me',type:'circle',source:'me',paint:{'circle-color':'#0ea5e9','circle-radius':8,'circle-stroke-width':3,'circle-stroke-color':'#fff'}});
+}
+map.on('style.load',addLayers);
+
+// Layers: the street style and the satellite pictures come from the cache, or from the internet when allowed.
+async function apply(){
+ let style=BLANK,name='blank';
+ try{
+  if(mode==='sat'){const c=map.getCenter(),z=Math.min(Math.floor(map.getZoom()),18),x=Math.floor(wx(c.lng,z)),y=Math.floor(wy(c.lat,z));
+   const r=await fetch(ESRI.replace('{z}',z).replace('{x}',x).replace('{y}',y));if(r.ok||Amin.online()){style=SAT;name='sat'}}
+  else{const r=await fetch(LIBERTY);if(r.ok){style=await r.json();name=mode}}
+ }catch(e){}
+ if(name===applied&&name!=='blank')return bot();
+ applied=name;map.setStyle(style,{diff:false});
+ if(name==='blank')say(T.nodata,7000);
+ map.easeTo({pitch:mode==='d3'?60:0,duration:400});bot();
+}
+
+let dlConf=null,clrConf=0,boxes=[];
+try{boxes=JSON.parse(localStorage.getItem('boxes')||'[]')}catch(e){}
+function covered(){const c=map.getCenter();return boxes.some(b=>c.lng>=b.w&&c.lng<=b.e&&c.lat>=b.s&&c.lat<=b.n)}
+function bot(){
+ const B=(k,t)=>`<button class="${mode===k?'on':''}" data-m="${k}">${esc(t)}</button>`;
+ let mb='?';try{mb=Amin.cacheMb()}catch(e){}
+ $('#bot').innerHTML=B('plan',T.plan)+B('sat',T.sat)+B('d3','3D')+
+  `<button id="tilt">${esc(T.tilt)}</button><button id="dl">${esc(dlConf?T.confirm+' ('+dlConf.n+')':T.download)}</button>`+
+  `<button id="clr">${esc(clrConf?T.clearConfirm:T.cache+' '+mb+' MB')}</button>`+
+  (Amin.online()?'':`<button id="net">${esc(T.enable)}</button>`)+
+  (mode!=='sat'&&covered()?`<span>✓ ${esc(T.offline)}</span>`:'');
+ $('#bot').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;dlConf=null;apply();if(applied!=='blank')map.easeTo({pitch:mode==='d3'?60:0})});
+ $('#tilt').onclick=()=>map.easeTo({pitch:map.getPitch()>20?0:60,duration:500});
+ $('#dl').onclick=download;
+ $('#clr').onclick=()=>{if(!clrConf){clrConf=1;bot();setTimeout(()=>{clrConf=0;bot()},5000);return}clrConf=0;Amin.clearCache();boxes=[];try{localStorage.setItem('boxes','[]')}catch(e){}bot()};
+ if($('#net'))$('#net').onclick=ask;
+}
+function ask(){
+ const a=$('#ask');a.innerHTML=`<b>${esc(T.askTitle)}</b><br>${esc(T.askText)}<br><button id="yes">${esc(T.allow)}</button><button class="g" id="no">${esc(T.deny)}</button>`;
+ a.style.display='block';
+ $('#yes').onclick=()=>{Amin.setOnline(true);a.style.display='none';applied='';apply()};
+ $('#no').onclick=()=>{Amin.setOnline(false);a.style.display='none';bot()};
+}
+
+const wx=(lon,z)=>(lon+180)/360*Math.pow(2,z);
+const wy=(lat,z)=>{const r=lat*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)};
+// Area download for offline use: the open street map only (the satellite provider's terms do not clearly allow it).
+async function download(){
+ if(mode==='sat')return say(T.nosat,6000);
+ if(!Amin.online())return ask();
+ const bb=map.getBounds();
+ if(!dlConf){
+  const list=[];
+  try{
+   const style=await (await fetch(LIBERTY)).json();
+   for(const s of Object.values(style.sources)){
+    const j=s.url?await (await fetch(s.url)).json():s; if(!j.tiles)continue;
+    const top=Math.min(j.maxzoom||14,14);
+    for(let z=j.minzoom||0;z<=top;z++){
+     const x0=Math.floor(wx(bb.getWest(),z)),x1=Math.floor(wx(bb.getEast(),z)),y0=Math.floor(wy(bb.getNorth(),z)),y1=Math.floor(wy(bb.getSouth(),z));
+     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)list.push(j.tiles[0].replace('{z}',z).replace('{x}',x).replace('{y}',y));
+     if(list.length>2500)return say(T.toobig,6000);
+    }
+   }
+   if(style.sprite&&typeof style.sprite==='string')for(const x of ['.json','.png','@2x.json','@2x.png'])list.push(style.sprite+x);
+   for(const f of ['Noto Sans Regular','Noto Sans Bold','Noto Sans Italic'])
+    for(const r of ['0-255','256-511','1536-1791','1792-2047','8192-8447','64256-64511','64512-64767','64768-65023','65024-65279'])
+     list.push(GLYPHS.replace('{fontstack}',encodeURIComponent(f)).replace('{range}',r));
+  }catch(e){return say(T.failed)}
+  dlConf={list,n:list.length,box:{w:bb.getWest(),e:bb.getEast(),s:bb.getSouth(),n:bb.getNorth()}};
+  bot();const mine=dlConf;setTimeout(()=>{if(dlConf===mine){dlConf=null;bot()}},8000);return;
+ }
+ const job=dlConf;dlConf=null;bot();
+ const pr=$('#prog');pr.style.display='block';let i=0,n=0,fail=0;
+ await Promise.all(Array.from({length:4},async()=>{while(i<job.list.length){const u=job.list[i++];try{const r=await fetch(u);if(!r.ok)fail++;else await r.arrayBuffer()}catch(e){fail++}pr.textContent='⬇ '+(++n)+' / '+job.list.length}}));
+ pr.style.display='none';
+ // Some font ranges do not exist at the provider, so a few misses are normal; more than 2% is a failed download.
+ if(fail<=Math.max(8,job.list.length*.02)){boxes.push(job.box);try{localStorage.setItem('boxes',JSON.stringify(boxes))}catch(e){}say(T.done)}else say(T.failed);
+ bot();
+}
+
+// Tap on the map: a cluster zooms in, one meter opens its card, several at one spot are listed.
+map.on('click',e=>{
+ const box=[[e.point.x-12,e.point.y-12],[e.point.x+12,e.point.y+12]];
+ const layers=['mc','mp'].filter(l=>map.getLayer(l));
+ const f=layers.length?map.queryRenderedFeatures(box,{layers}):[];
+ if(!f.length){select('');return}
+ const c=f.find(x=>x.properties.cluster_id!=null);
+ if(c){map.getSource('m').getClusterExpansionZoom(c.properties.cluster_id).then(z=>map.easeTo({center:c.geometry.coordinates,zoom:Math.min(z+.5,19)}));return}
+ const ids=[...new Set(f.map(x=>x.properties.id))];
+ if(ids.length===1)return select(ids[0]);
+ const card=$('#card');
+ card.innerHTML=ids.slice(0,30).map(id=>{const m=M.find(x=>x.id===id);return `<div class="row" data-id="${esc(id)}">${esc(m.num)} · ${esc(m.name)}</div>`}).join('');
+ card.style.display='block';
+ card.querySelectorAll('[data-id]').forEach(d=>d.onclick=()=>select(d.dataset.id));
+});
+function select(id){
+ SEL=id||'';
+ if(map.getLayer('msel'))map.setFilter('msel',['==',['get','id'],SEL]);
+ const m=M.find(x=>x.id===SEL),c=$('#card');
+ if(!m){c.style.display='none';return}
+ c.innerHTML=`<h3>${esc(m.num||m.con||m.name)}</h3>${[m.name,m.con,m.addr,m.area].filter(Boolean).map(esc).join('<br>')}<br>
+  <button id="open">${esc(T.details)}</button><button class="g" id="gm">Google Maps</button><button class="g" id="ctr">${esc(T.center)}</button>`;
+ c.style.display='block';
+ $('#open').onclick=()=>Amin.open(m.id);
+ $('#gm').onclick=()=>Amin.maps(m.lat,m.lon);
+ $('#ctr').onclick=()=>map.easeTo({center:ll(m),zoom:Math.max(map.getZoom(),18)});
+}
+
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ًͯ-ٟ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+$('#q').addEventListener('input',e=>{
+ const q=norm(e.target.value).trim(),r=$('#res');
+ if(!q){r.style.display='none';return}
+ const words=q.split(/\s+/),hit=[];
+ for(const m of M){const h=norm([m.num,m.con,m.name,m.addr,m.area].join(' '));if(words.every(w=>h.includes(w))){hit.push(m);if(hit.length===6)break}}
+ r.innerHTML=hit.length?hit.map(m=>`<div data-id="${esc(m.id)}">${esc(m.num)} · ${esc(m.name)}<br><small>${esc(m.con)} ${esc(m.addr)}</small></div>`).join(''):`<div>${esc(T.nohit)}</div>`;
+ r.style.display='block';
+ r.querySelectorAll('[data-id]').forEach(d=>d.onclick=()=>{const m=M.find(x=>x.id===d.dataset.id);r.style.display='none';map.jumpTo({center:ll(m),zoom:18});select(m.id)});
+});
+
+// The app tells the page when records, the position or the radius change.
+let fitted='';
+function update(){
+ ST=JSON.parse(Amin.state());
+ let fresh=false;
+ if(ST.version!==version){version=ST.version;M=JSON.parse(Amin.meters());fresh=true;const s=map.getSource('m');if(s)s.setData(fc())}
+ const a=map.getSource('area');if(a)a.setData(area());
+ const p=map.getSource('me');if(p)p.setData(me());
+ if(ST.me){const key=ST.me.lat+','+ST.me.lon+','+ST.radius;if(key!==fitted){fitted=key;const b=new maplibregl.LngLatBounds();ring(ST.me,ST.radius||100).forEach(x=>b.extend(x));map.fitBounds(b,{padding:40,maxZoom:18,duration:0})}}
+ else if(fresh&&M.length){const b=new maplibregl.LngLatBounds();M.forEach(m=>b.extend(ll(m)));map.fitBounds(b,{padding:50,maxZoom:17,duration:0})}
+}
+map.on('moveend',bot);
+map.on('idle',()=>{
+ const count=l=>map.getLayer(l)?map.queryRenderedFeatures({layers:[l]}).length:0;
+ let roads=0;
+ if(applied!=='blank'&&mode!=='sat')roads=map.queryRenderedFeatures().filter(f=>f.sourceLayer==='transportation').length;
+ Amin.report(JSON.stringify({style:applied,meters:count('mp'),clusters:count('mc'),roads,total:M.length}));
+});
+window.amin={update,screenPoint:id=>{const m=M.find(x=>x.id===id||x.num===id),p=map.project(ll(m));return[p.x,p.y]}};
+map.once('load',()=>{update();bot();if(Amin.asked())apply();else ask()});
+})();
+</script></body></html>

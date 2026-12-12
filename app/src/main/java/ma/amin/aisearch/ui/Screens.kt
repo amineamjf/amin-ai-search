@@ -173,7 +173,12 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
         items(state.chat, key = { it.id }) { entry -> ChatItem(vm, state, entry) }
       }
     }
-    if (state.imports.isNotEmpty()) NearbyButton(vm, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
+    if (state.imports.isNotEmpty()) {
+      Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        NearbyButton(vm, Modifier.weight(1f))
+        MapButton(vm)
+      }
+    }
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
       OutlinedTextField(
         value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
@@ -241,6 +246,13 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
     val relaxed = (answer as? Answer.Records)?.relaxed == true || (answer as? Answer.Count)?.relaxed == true
     if (relaxed) Text(stringResource(R.string.relaxed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
     when (answer) {
+      is Answer.Glossary -> {
+        val g = answer.definition.entry
+        Text(g.term, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(g.definition)
+        if (g.equivalents.isNotEmpty()) Text(g.equivalents.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        Text(answer.definition.packName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
       is Answer.Count -> BigNumber(answer.count.toString(), stringResource(R.string.records))
       is Answer.Aggregate -> BigNumber(
         answer.result.value?.let { formatNumber(it) } ?: "—",

@@ -29,6 +29,8 @@ sealed class Answer {
     val memoryKey: String? = null,
     val verdicts: Map<Long, Verdict> = emptyMap(),
   ) : Answer()
+  /** A glossary term the person asked about, answered from an approved skills pack rather than from the records. */
+  data class Glossary(override val question: ParsedQuestion, val definition: Definition) : Answer()
   data class Duplicates(override val question: ParsedQuestion, val result: DuplicateResult) : Answer()
   data class Aggregate(override val question: ParsedQuestion, val result: AggregateResult) : Answer()
 }

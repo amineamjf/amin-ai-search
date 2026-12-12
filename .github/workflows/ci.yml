@@ -35,6 +35,8 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::warning::No signing key configured (secret AMIN_KEYSTORE_BASE64). This APK is signed with a throw-away debug key: it can NOT be installed over a previous build. See docs/SIGNING.md."
           fi
+      - name: Fetch the map library
+        run: bash tools/fetch_map_library.sh
       - name: Build release APK
         env:
           ORG_GRADLE_PROJECT_aminVersionCode: ${{ github.run_number }}
@@ -51,6 +53,7 @@ jobs:
           BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|minSdkVersion|targetSdkVersion|application-label:|native-code"
           "$BT/apksigner" verify --print-certs "$APK"
+          unzip -l "$APK" | grep -q "assets/map/maplibre-gl.js"
           cp "$APK" amin-ai-search.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -85,6 +88,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Fetch the map library
+        run: bash tools/fetch_map_library.sh
       - name: Nearby meters on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

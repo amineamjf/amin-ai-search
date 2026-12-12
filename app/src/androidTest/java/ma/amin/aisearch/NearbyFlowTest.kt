@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -19,6 +22,12 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import kotlinx.coroutines.runBlocking
+import ma.amin.aisearch.data.MapTiles
+import ma.amin.aisearch.ui.MapBridge
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertNotNull
 import org.junit.FixMethodOrder
 import org.junit.Rule
@@ -40,7 +49,7 @@ class NearbyFlowTest {
   private val device = UiDevice.getInstance(instrumentation)
   private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
-  private fun openNearby() {
+  private fun openNearby(button: String = "nearby_button") {
     val app = compose.activity.application as AminApp
     runBlocking {
       if (app.repository.imports().isEmpty()) {
@@ -55,8 +64,9 @@ class NearbyFlowTest {
         app.imports.changed()
       }
     }
-    compose.waitUntil(30_000) { compose.onAllNodesWithTag("nearby_button").fetchSemanticsNodes().isNotEmpty() }
-    compose.onNodeWithTag("nearby_button").performClick()
+    compose.waitUntil(30_000) { compose.onAllNodesWithTag(button).fetchSemanticsNodes().isNotEmpty() }
+    MapBridge.lastReport = ""
+    compose.onNodeWithTag(button).performClick()
   }
 
   private fun tapSystemButton(id: String) {
@@ -101,27 +111,89 @@ class NearbyFlowTest {
   private fun scrollTo(value: String) =
     compose.onNodeWithTag("nearby_list").performScrollToNode(hasText(value, substring = true))
 
-  @Test fun b_grantedPermissionListsNearestFirstAndOpensTheRecord() {
+  private fun findWebView(view: View): WebView? {
+    if (view is WebView) return view
+    if (view is ViewGroup) for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
+    return null
+  }
+
+  private fun js(script: String): String {
+    val latch = CountDownLatch(1)
+    var result = ""
+    instrumentation.runOnMainSync {
+      findWebView(compose.activity.window.decorView)!!.evaluateJavascript(script) {
+        result = it
+        latch.countDown()
+      }
+    }
+    latch.await(15, TimeUnit.SECONDS)
+    return result
+  }
+
+  /** Waits for the page to say it has drawn what [accept] wants. */
+  private fun waitForMap(what: String, accept: (JSONObject) -> Boolean) {
+    var last = ""
+    try {
+      compose.waitUntil(90_000) {
+        last = MapBridge.lastReport
+        last.isNotEmpty() && accept(JSONObject(last))
+      }
+    } catch (e: ComposeTimeoutException) {
+      Log.i("SHOT", "waiting for map: $what, last report: $last")
+      picture("failure")
+      throw e
+    }
+    Log.i("SHOT", "waiting for: map ok ($what) $last")
+  }
+
+  private fun allowTiles(value: Boolean) = MapTiles.setAllowed(instrumentation.targetContext, value)
+
+  @Test fun b_withoutPermissionToDownloadThePositionsStillShow() {
+    allowTiles(false)
+    openNearby("map_button")
+    waitForMap("positions on a blank background") { it.getString("style") == "blank" && it.getInt("meters") + it.getInt("clusters") > 0 }
+    picture("offline")
+  }
+
+  @Test fun c_grantedPermissionShowsStreetsListsNearestFirstAndOpensTheRecord() {
+    allowTiles(true)
     openNearby()
     tapSystemButton("permission_allow_foreground_only_button")
     waitFor(text(R.string.nearby_showing, 2, 2, 100))
-    picture("results")
+    waitForMap("real streets and both meters") { it.getString("style") == "plan" && it.getInt("roads") > 0 && it.getInt("meters") >= 1 }
+    Thread.sleep(3000)
+    picture("streets")
     scrollTo("CLIENT ZERO")
     waitFor("1.  " + text(R.string.gps_probable, 0), 10_000)
-    picture("nearest")
     scrollTo("CLIENT SEVENTEEN")
     waitFor("2.  " + text(R.string.gps_nearby, 17), 10_000)
     assert(!exists("CLIENT FAR"))
-    scrollTo("CLIENT ZERO")
-    compose.onNodeWithText("CLIENT ZERO", substring = true).performClick()
-    waitFor(text(R.string.record_details), 10_000)
+
+    // A real finger tap on the meter's dot, then the card's button opens the app's own record details.
+    val point = JSONArray(js("amin.screenPoint('M17')"))
+    val web = IntArray(2)
+    var density = 1f
+    instrumentation.runOnMainSync {
+      val view = findWebView(compose.activity.window.decorView)!!
+      view.getLocationOnScreen(web)
+      density = view.resources.displayMetrics.density
+    }
+    device.click(web[0] + (point.getDouble(0) * density).toInt(), web[1] + (point.getDouble(1) * density).toInt())
+    Thread.sleep(1500)
+    picture("card")
+    js("document.getElementById('open').click()")
+    waitFor(text(R.string.record_details), 15_000)
+    waitFor("CLIENT SEVENTEEN", 10_000)
     picture("detail")
     compose.onNodeWithText(text(R.string.close)).performClick()
-    // The middle of the sketch is the meter at zero metres.
-    scrollTo(text(R.string.nearby_map_note))
-    compose.onNodeWithTag("nearby_map").performClick()
-    waitFor(text(R.string.record_details), 10_000)
-    waitFor("CLIENT ZERO", 10_000)
-    picture("maptap")
+
+    // The other layers draw too.
+    for (layer in listOf("sat", "d3")) {
+      MapBridge.lastReport = ""
+      js("document.querySelector('[data-m=$layer]').click()")
+      waitForMap(layer) { it.getString("style") == layer }
+      Thread.sleep(4000)
+      picture(layer)
+    }
   }
 }

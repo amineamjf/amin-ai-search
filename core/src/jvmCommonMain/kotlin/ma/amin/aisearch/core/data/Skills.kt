@@ -10,7 +10,11 @@ import java.util.zip.ZipInputStream
  *  - synonyms: words that mean the same in addresses and names ("imm" = "immeuble"),
  *  - field mappings: extra column headers and everyday question words for a field ("cpt" = meter),
  *  - search rules: a word in the question adds a filter ("mono" → type contains "monophas"),
+ *  - glossary: professional terms with their definition and their equivalents in other languages,
+ *  - intent words: everyday ways of asking to count, group or find duplicates,
  *  - examples: questions with what they must be understood as; they are the pack's own tests.
+ *
+ * Imported knowledge is only a proposal until the person approves it (see [SkillStore.propose]).
  *
  * A pack never makes a numeric identifier approximate: synonyms are never applied to words containing digits, and rules on the
  * meter, contract, phone, ID or coordinate fields may only compare exactly.
@@ -25,16 +29,45 @@ data class SkillPack(
   val fieldMappings: List<FieldMapping> = emptyList(),
   val rules: List<SearchRule> = emptyList(),
   val examples: List<SkillExample> = emptyList(),
+  val glossary: List<GlossaryEntry> = emptyList(),
+  val intentWords: List<IntentWords> = emptyList(),
 ) {
+  /**
+   * Long digit runs anywhere in the pack: they may be a real meter, contract or phone number that does not belong in a
+   * knowledge package. Shown to the person before approval.
+   */
+  fun suspiciousNumbers(): List<String> {
+    val texts = synonyms.flatMap { it.terms + it.note } +
+      fieldMappings.flatMap { it.headers + it.questionWords + it.meaning } +
+      rules.flatMap { it.anyWords + it.value } +
+      examples.map { it.question } +
+      glossary.flatMap { it.equivalents + it.term + it.definition } +
+      intentWords.flatMap { it.words } + description
+    return texts.flatMap { t -> LONG_NUMBER.findAll(MeterText.foldText(t)).map { it.value }.toList() }.distinct()
+  }
+
   companion object {
     const val FORMAT = "amin-skills-pack"
     const val SCHEMA = 1
+    private val LONG_NUMBER = Regex("\\d(?:[ .-]?\\d){5,}")
   }
 }
 
 data class SynonymGroup(val terms: List<String>, val note: String = "")
 
-data class FieldMapping(val field: MeterField, val headers: List<String> = emptyList(), val questionWords: List<String> = emptyList())
+data class FieldMapping(
+  val field: MeterField,
+  val headers: List<String> = emptyList(),
+  val questionWords: List<String> = emptyList(),
+  /** What the column means, in plain words. */
+  val meaning: String = "",
+)
+
+/** A professional term, what it means, and other words for it (any language, abbreviations included). */
+data class GlossaryEntry(val term: String, val definition: String, val equivalents: List<String> = emptyList())
+
+/** Everyday words that ask for [intent] (count, group count or duplicates). */
+data class IntentWords(val intent: Intent, val words: List<String>)
 
 /** When any of [anyWords] is in the question, [column] [op] [value] is added; the trigger word is then no longer searched as text. */
 data class SearchRule(val id: String, val anyWords: List<String>, val field: MeterField?, val columnName: String?, val op: CondOp, val value: String)
@@ -112,7 +145,10 @@ object SkillPackCodec {
     val mappings = objects("fieldMappings", 200).mapIndexedNotNull { i, m ->
       val f = MeterField.fromKey(str(m, "field", "fieldMappings[$i]", true))
       if (f == null) { problems += "fieldMappings[$i]: unknown \"field\" (use ${MeterField.entries.joinToString { it.key }})"; return@mapIndexedNotNull null }
-      FieldMapping(f, strings(m, "headers", "fieldMappings[$i]", 50), strings(m, "questionWords", "fieldMappings[$i]", 50))
+      FieldMapping(
+        f, strings(m, "headers", "fieldMappings[$i]", 50), strings(m, "questionWords", "fieldMappings[$i]", 50),
+        str(m, "meaning", "fieldMappings[$i]"),
+      )
     }
     val rules = objects("searchRules", 500).mapIndexedNotNull { i, r ->
       val what = "searchRules[$i]"
@@ -147,8 +183,39 @@ object SkillPackCodec {
       }
       if (q.isEmpty()) null else SkillExample(q, SkillExpectation(intent, gb, show, conds))
     }
+    val glossary = objects("glossary", 1000).mapIndexedNotNull { i, g ->
+      val what = "glossary[$i]"
+      val term = str(g, "term", what, true)
+      val definition = str(g, "definition", what, true)
+      if (term.isEmpty() || definition.isEmpty()) null else GlossaryEntry(term, definition, strings(g, "equivalents", what, 20))
+    }
+    val intents = objects("intentWords", 20).mapIndexedNotNull { i, x ->
+      val what = "intentWords[$i]"
+      val name = str(x, "intent", what, true).uppercase()
+      val intent = INTENT_CANONICAL.keys.firstOrNull { it.name == name }
+      if (intent == null) problems += "$what: \"intent\" must be one of ${INTENT_CANONICAL.keys.joinToString { it.name }}"
+      val words = strings(x, "words", what, 30)
+      if (words.any { w -> w.any { it.isDigit() } }) problems += "$what: words with digits are refused"
+      if (intent == null || words.isEmpty()) null else IntentWords(intent, words)
+    }
     if (problems.isNotEmpty()) throw SkillException(problems.distinct().take(25))
-    return SkillPack(id, name, version, str(o, "author", "pack"), str(o, "description", "pack"), synonyms, mappings, rules, examples)
+    return SkillPack(
+      id, name, version, str(o, "author", "pack"), str(o, "description", "pack"), synonyms, mappings, rules, examples,
+      glossary, intents,
+    )
+  }
+
+  /** The intents a pack may add words for, each with a word the parser surely knows. */
+  internal val INTENT_CANONICAL = mapOf(Intent.COUNT to "combien", Intent.GROUP_COUNT to "par", Intent.DUPLICATES to "doublons")
+
+  /**
+   * The pack inside a pasted answer: assistants often wrap the JSON in ``` fences or add a sentence around it. Everything
+   * from the first "{" to the last "}" is kept; validation then decides.
+   */
+  fun extract(pasted: String): String {
+    val a = pasted.indexOf('{')
+    val b = pasted.lastIndexOf('}')
+    return if (a >= 0 && b > a) pasted.substring(a, b + 1) else pasted
   }
 
   /** Reads a pack from a ZIP: `skills.json` (or the only `.json` file) at the top level. Other entries are ignored, never extracted. */
@@ -186,7 +253,15 @@ object SkillPackCodec {
     if (p.description.isNotEmpty()) o["description"] = p.description
     if (p.synonyms.isNotEmpty()) o["synonyms"] = p.synonyms.map { g -> linkedMapOf<String, Any?>("terms" to g.terms).also { if (g.note.isNotEmpty()) it["note"] = g.note } }
     if (p.fieldMappings.isNotEmpty()) o["fieldMappings"] = p.fieldMappings.map { m ->
-      linkedMapOf<String, Any?>("field" to m.field.key, "headers" to m.headers, "questionWords" to m.questionWords)
+      linkedMapOf<String, Any?>("field" to m.field.key, "headers" to m.headers, "questionWords" to m.questionWords).also {
+        if (m.meaning.isNotEmpty()) it["meaning"] = m.meaning
+      }
+    }
+    if (p.glossary.isNotEmpty()) o["glossary"] = p.glossary.map { g ->
+      linkedMapOf<String, Any?>("term" to g.term, "definition" to g.definition, "equivalents" to g.equivalents)
+    }
+    if (p.intentWords.isNotEmpty()) o["intentWords"] = p.intentWords.map { x ->
+      linkedMapOf<String, Any?>("intent" to x.intent.name, "words" to x.words)
     }
     if (p.rules.isNotEmpty()) o["searchRules"] = p.rules.map { r ->
       linkedMapOf<String, Any?>("id" to r.id, "anyWords" to r.anyWords).also {
@@ -220,73 +295,140 @@ object SkillPackCodec {
   }
 }
 
+/** A glossary answer: the entry and the pack it came from. */
+data class Definition(val entry: GlossaryEntry, val packName: String)
+
 /** The active packs together: reads questions with their terminology. Pure; never touches the data. */
 class SkillSet(val packs: List<SkillPack>) {
-  private val groups: List<Set<String>> = packs.flatMap { it.synonyms }.map { g -> g.terms.map { MeterText.key(it) }.filter { it.isNotEmpty() }.toSet() }.filter { it.size > 1 }
-  private val questionWords: Map<String, MeterField> = buildMap {
-    for (p in packs) for (m in p.fieldMappings) for (w in m.questionWords) MeterText.key(w).takeIf { it.isNotEmpty() }?.let { putIfAbsent(it, m.field) }
-  }
-  private val rules: List<SearchRule> = packs.flatMap { it.rules }
+  private val groups: List<Set<String>> = (
+    packs.flatMap { it.synonyms }.map { it.terms } + packs.flatMap { it.glossary }.map { listOf(it.term) + it.equivalents }
+    )
+    .map { terms -> terms.filter { t -> t.none { it.isDigit() } }.map { MeterText.key(it) }.filter { it.isNotEmpty() }.toSet() }
+    .filter { it.size > 1 }
 
-  val isEmpty: Boolean get() = groups.isEmpty() && questionWords.isEmpty() && rules.isEmpty()
+  /** Folded phrase (one or several words) → the word the parser knows. */
+  private val replacements: Map<List<String>, String> = buildMap {
+    for (p in packs) {
+      for (m in p.fieldMappings) for (w in m.questionWords) {
+        val canonical = CANONICAL[m.field] ?: continue
+        MeterText.tokens(w).takeIf { it.isNotEmpty() }?.let { putIfAbsent(it, canonical) }
+      }
+      for (x in p.intentWords) for (w in x.words) {
+        MeterText.tokens(w).takeIf { it.isNotEmpty() }?.let { putIfAbsent(it, SkillPackCodec.INTENT_CANONICAL.getValue(x.intent)) }
+      }
+    }
+  }
+
+  /** Each rule with its trigger phrases, the longest first so "compteur bloque" wins over "bloque". */
+  private val triggers: List<Pair<List<String>, SearchRule>> = packs.flatMap { it.rules }
+    .flatMap { r -> r.anyWords.map { MeterText.tokens(it) to r } }
+    .filter { it.first.isNotEmpty() }
+    .sortedByDescending { it.first.size }
+
+  val isEmpty: Boolean get() = groups.isEmpty() && replacements.isEmpty() && triggers.isEmpty()
 
   /** Extra column headers for [MeterField.extraHeaders] (folded header → field). */
   fun headerAliases(): Map<String, MeterField> = buildMap {
     for (p in packs) for (m in p.fieldMappings) for (h in m.headers) MeterText.key(h).takeIf { it.isNotEmpty() }?.let { putIfAbsent(it, m.field) }
   }
 
-  /** The question with the pack's everyday words for a field replaced by the word the parser knows ("cpt" → "compteur"). */
-  fun rewrite(text: String): String {
-    if (questionWords.isEmpty()) return text
-    return TOKEN.replace(text) { m ->
-      val f = questionWords[MeterText.key(m.value)]
-      if (f == null) m.value else (CANONICAL[f] ?: m.value)
+  /** The words of [text] with their place in it, folded. */
+  private fun words(text: String): List<Pair<IntRange, String>> =
+    TOKEN.findAll(text).map { it.range to MeterText.key(it.value) }.filter { it.second.isNotEmpty() }.toList()
+
+  /** Replaces each run of words equal to one of [phrases] (longest first) by what [replace] returns for it. */
+  private fun <T> substitute(text: String, phrases: List<Pair<List<String>, T>>, replace: (T) -> String): String {
+    if (phrases.isEmpty()) return text
+    val words = words(text)
+    val out = StringBuilder()
+    var copied = 0
+    var i = 0
+    while (i < words.size) {
+      val hit = phrases.firstOrNull { (phrase, _) ->
+        i + phrase.size <= words.size && phrase.indices.all { words[i + it].second == phrase[it] }
+      }
+      if (hit == null) {
+        i++
+        continue
+      }
+      out.append(text, copied, words[i].first.first).append(replace(hit.second))
+      copied = words[i + hit.first.size - 1].first.last + 1
+      i += hit.first.size
     }
+    out.append(text.substring(copied))
+    return out.toString()
   }
+
+  /** The question with the packs' everyday words replaced by the word the parser knows ("cpt" → "compteur"). */
+  fun rewrite(text: String): String =
+    substitute(text, replacements.entries.map { it.key to it.value }.sortedByDescending { it.first.size }) { it }
 
   fun parse(text: String, columns: List<ColumnInfo>): ParsedQuestion {
-    val parsed = QuestionParser(columns).parse(rewrite(text))
-    return apply(parsed.copy(text = text), text)
-  }
-
-  /** Adds the rules' filters and widens text values with synonyms. Numeric words are never touched. */
-  fun apply(q: ParsedQuestion, originalText: String = q.text): ParsedQuestion {
-    if (isEmpty) return q
-    val words = MeterText.tokens(originalText).toSet()
-    var conditions = q.conditions
-    for (r in rules) {
-      val triggers = r.anyWords.map { MeterText.key(it) }.filter { it.isNotEmpty() }
-      val hit = triggers.firstOrNull { it in words } ?: continue
-      conditions = conditions.filterNot { c -> c.op in TEXTUAL && MeterText.key(c.value) == hit }
+    // A rule's words are taken out before parsing: the parser must not also search them as plain text or as a column name.
+    val hits = LinkedHashSet<SearchRule>()
+    val rest = substitute(text, triggers) { rule ->
+      hits += rule
+      " "
+    }
+    val parsed = QuestionParser(columns).parse(rewrite(rest))
+    var conditions = parsed.conditions
+    for (r in hits) {
       val column = r.field?.let { ColumnRef.of(it) } ?: ColumnRef.named(r.columnName.orEmpty())
       val c = Condition(column, r.op, r.value)
       if (c !in conditions) conditions = conditions + c
     }
-    if (groups.isNotEmpty()) {
-      conditions = conditions.flatMap { c ->
-        if (c.op != CondOp.CONTAINS && c.op != CondOp.EQUALS) return@flatMap listOf(c)
-        if (c.column.field in SkillPackCodec.NUMERIC_FIELDS) return@flatMap listOf(c)
-        val tokens = MeterText.tokens(c.value)
-        if (tokens.isEmpty()) return@flatMap listOf(c)
-        var changed = false
-        val out = tokens.map { t ->
-          val group = if (t.any { it.isDigit() }) null else groups.firstOrNull { x -> t in x }
-          if (group == null) {
-            Condition(c.column, CondOp.CONTAINS, t)
-          } else {
-            changed = true
-            Condition(c.column, CondOp.CONTAINS_ANY, t, values = (listOf(t) + group.filter { it != t }))
-          }
+    return widen(parsed.copy(text = text, conditions = conditions), hits)
+  }
+
+  /** Widens text values with synonyms. Numeric words and numeric identifier columns are never touched. */
+  fun widen(q: ParsedQuestion, fromRules: Collection<SearchRule> = emptyList()): ParsedQuestion {
+    if (groups.isEmpty()) return q
+    val conditions = q.conditions.flatMap { c ->
+      if (c.op != CondOp.CONTAINS && c.op != CondOp.EQUALS) return@flatMap listOf(c)
+      if (c.column.field in SkillPackCodec.NUMERIC_FIELDS) return@flatMap listOf(c)
+      // A rule's value is exactly what its author wrote.
+      if (fromRules.any { it.value == c.value && it.op == c.op }) return@flatMap listOf(c)
+      val tokens = MeterText.tokens(c.value)
+      if (tokens.isEmpty()) return@flatMap listOf(c)
+      var changed = false
+      val out = tokens.map { t ->
+        val group = if (t.any { it.isDigit() }) null else groups.firstOrNull { x -> t in x }
+        if (group == null) {
+          Condition(c.column, CondOp.CONTAINS, t)
+        } else {
+          changed = true
+          Condition(c.column, CondOp.CONTAINS_ANY, t, values = (listOf(t) + group.filter { it != t }))
         }
-        if (changed) out else listOf(c)
       }
+      if (changed) out else listOf(c)
     }
     return if (conditions == q.conditions) q else q.copy(conditions = conditions)
   }
 
+  /**
+   * "ما معنى X", "شنو هو X", "c'est quoi X", "what is X": the glossary entry when X is exactly a known term. Anything else
+   * ("what is the phone of...") is left to the record search.
+   */
+  fun define(text: String): Definition? {
+    val words = MeterText.tokens(text)
+    val asked = DEFINITION_STARTS.firstOrNull { words.size > it.size && words.subList(0, it.size) == it } ?: return null
+    val term = words.drop(asked.size).joinToString("")
+    for (p in packs) {
+      for (g in p.glossary) {
+        if ((listOf(g.term) + g.equivalents).any { MeterText.key(it) == term }) return Definition(g, p.name)
+      }
+    }
+    return null
+  }
+
   companion object {
-    private val TOKEN = Regex("[\\p{L}\\p{N}]+")
-    private val TEXTUAL = setOf(CondOp.EQUALS, CondOp.CONTAINS, CondOp.CONTAINS_WORD)
+    private val TOKEN = Regex("[\\p{L}\\p{M}\\p{N}]+")
+
+    private val DEFINITION_STARTS: List<List<String>> = listOf(
+      "ما معنى", "ما هو معنى", "ما هو", "ما هي", "شنو هو", "شنو هي", "شنو معنى", "اشنو هو", "عرف", "تعريف",
+      "c est quoi", "c est quoi un", "c est quoi une", "que veut dire", "que signifie", "definition de", "définition de",
+      "what is", "what is a", "what is an", "what does", "define", "meaning of",
+    ).map { MeterText.tokens(it) }.sortedByDescending { it.size }
 
     /** The word the parser surely knows for each field. */
     private val CANONICAL = mapOf(
@@ -325,11 +467,78 @@ object SkillTests {
 
 data class SkillPackInfo(val id: String, val name: String, val version: String, val active: Boolean, val installedMs: Long, val description: String)
 
+/** An earlier text of a pack, which can be brought back. */
+data class SkillHistoryEntry(val id: String, val version: String, val savedMs: Long)
+
 /** Packs kept on the phone (their own tables, outside the imported-data schema, so nothing here is ever erased by an upgrade). */
 class SkillStore(private val db: Db) {
   fun ensure() {
     db.exec("CREATE TABLE IF NOT EXISTS skill_pack(id TEXT PRIMARY KEY, name TEXT NOT NULL, version TEXT NOT NULL, body TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, installed_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL)")
     db.exec("CREATE TABLE IF NOT EXISTS skill_pack_history(id TEXT NOT NULL, version TEXT NOT NULL, body TEXT NOT NULL, saved_ms INTEGER NOT NULL, PRIMARY KEY(id, version, saved_ms)) WITHOUT ROWID")
+    db.exec("CREATE TABLE IF NOT EXISTS skill_pack_pending(id TEXT PRIMARY KEY, body TEXT NOT NULL, received_ms INTEGER NOT NULL)")
+  }
+
+  /**
+   * Keeps an imported pack aside for review. Nothing it says is used until [approve]; the installed version, if any, stays
+   * exactly as it is. An older version than the installed one is refused.
+   */
+  fun propose(pack: SkillPack, now: Long = System.currentTimeMillis()) {
+    ensure()
+    val installed = get(pack.id)
+    if (installed != null && !SkillPackCodec.isNewer(pack.version, installed.version) && pack.version != installed.version) {
+      throw SkillException(listOf("version ${pack.version} is older than the installed ${installed.version}"))
+    }
+    db.run("INSERT OR REPLACE INTO skill_pack_pending(id, body, received_ms) VALUES(?, ?, ?)", pack.id, SkillPackCodec.toJson(pack), now)
+  }
+
+  /** The packs waiting for the person's decision, oldest first. */
+  fun pending(): List<SkillPack> {
+    ensure()
+    val out = ArrayList<SkillPack>()
+    db.query("SELECT body FROM skill_pack_pending ORDER BY received_ms") { st ->
+      runCatching { SkillPackCodec.parse(st.getText(0)) }.getOrNull()?.let { out += it }
+    }
+    return out
+  }
+
+  fun pendingPack(id: String): SkillPack? = pending().firstOrNull { it.id == id }
+
+  /** The person accepted a pending pack. It becomes installed, and active when [activate] (or when it already was). */
+  fun approve(id: String, activate: Boolean) {
+    val pack = pendingPack(id) ?: return
+    db.transaction {
+      install(pack, allowOlder = false)
+      if (activate) setActive(id, true)
+      db.run("DELETE FROM skill_pack_pending WHERE id = ?", id)
+    }
+  }
+
+  /** The person refused a pending pack; its text stays in the history. */
+  fun reject(id: String, now: Long = System.currentTimeMillis()) {
+    ensure()
+    db.transaction {
+      db.text("SELECT body FROM skill_pack_pending WHERE id = ?", id)?.let { b ->
+        db.run("INSERT OR REPLACE INTO skill_pack_history(id, version, body, saved_ms) VALUES(?, ?, ?, ?)", id, "rejected", b, now)
+      }
+      db.run("DELETE FROM skill_pack_pending WHERE id = ?", id)
+    }
+  }
+
+  /** Earlier installed versions of a pack, newest first (rejected proposals are not offered). */
+  fun versions(id: String): List<SkillHistoryEntry> {
+    ensure()
+    val out = ArrayList<SkillHistoryEntry>()
+    db.query("SELECT version, saved_ms FROM skill_pack_history WHERE id = ? AND version <> 'rejected' AND version <> 'deleted' ORDER BY saved_ms DESC", id) {
+      out += SkillHistoryEntry(id, it.getText(0), it.getLong(1))
+    }
+    return out
+  }
+
+  /** Brings an earlier version back; the current one goes to the history, so this can be undone too. */
+  fun restore(entry: SkillHistoryEntry) {
+    ensure()
+    val body = db.text("SELECT body FROM skill_pack_history WHERE id = ? AND saved_ms = ? AND version = ?", entry.id, entry.savedMs, entry.version) ?: return
+    install(SkillPackCodec.parse(body), allowOlder = true)
   }
 
   /**

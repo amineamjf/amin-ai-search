@@ -121,3 +121,24 @@ class GpsTest {
     }
   }
 }
+
+class MapDataTest {
+  @org.junit.Test fun onlyRecordsWithAPositionAreSentToTheMapAndTextIsEscaped() {
+    val dir = java.nio.file.Files.createTempDirectory("map").toFile()
+    val db = ma.amin.aisearch.core.db.Db(androidx.sqlite.driver.bundled.BundledSQLiteDriver().open(java.io.File(dir, "m.db").path))
+    val store = MeterWorkbookStore(db)
+    val csv = "compteur;Nom client;Latitude;Longitude\n000201;A \"B\";34.200000;-5.700000\n000202;C;;\n000203;D;34.300000;-5.700000\n"
+    store.importCsv(java.io.File(dir, "m.csv").apply { writeText(csv) }, "test://m")
+    val engine = RecordQueryEngine(db, store)
+    val all = MapData.load(engine)
+    org.junit.Assert.assertEquals(2, all.count)
+    org.junit.Assert.assertTrue(all.json.contains("\"num\": \"000201\""))
+    org.junit.Assert.assertTrue(all.json.contains("A \\\"B\\\""))
+    org.junit.Assert.assertFalse(all.json.contains("000202"))
+    val one = MapData.load(engine, max = 1)
+    org.junit.Assert.assertTrue(one.truncated)
+    org.junit.Assert.assertEquals(1, one.count)
+    db.close()
+    dir.deleteRecursively()
+  }
+}

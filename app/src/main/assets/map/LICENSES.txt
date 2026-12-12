@@ -1,0 +1,5 @@
+Map screen, ported from the owner's Meter Proof app (branch feature/map3d, assets/map3d/map3d.html).
+MapLibre GL JS 4.7.1 — BSD-3-Clause — https://github.com/maplibre/maplibre-gl-js
+@mapbox/mapbox-gl-rtl-text 0.2.3 — BSD-2-Clause — https://github.com/mapbox/mapbox-gl-rtl-text
+Street map: OpenFreeMap (https://openfreemap.org), © OpenMapTiles, data © OpenStreetMap contributors.
+Satellite: Esri World Imagery (Sources: Esri, Maxar, Earthstar Geographics, GIS User Community); viewed tiles only.
