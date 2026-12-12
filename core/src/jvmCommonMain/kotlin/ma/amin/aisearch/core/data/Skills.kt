@@ -267,10 +267,10 @@ class SkillSet(val packs: List<SkillPack>) {
         if (c.op != CondOp.CONTAINS && c.op != CondOp.EQUALS) return@flatMap listOf(c)
         if (c.column.field in SkillPackCodec.NUMERIC_FIELDS) return@flatMap listOf(c)
         val tokens = MeterText.tokens(c.value)
-        if (tokens.isEmpty() || tokens.any { t -> t.any { it.isDigit() } }) return@flatMap listOf(c)
+        if (tokens.isEmpty()) return@flatMap listOf(c)
         var changed = false
         val out = tokens.map { t ->
-          val group = groups.firstOrNull { t in it }
+          val group = if (t.any { it.isDigit() }) null else groups.firstOrNull { x -> t in x }
           if (group == null) {
             Condition(c.column, CondOp.CONTAINS, t)
           } else {
