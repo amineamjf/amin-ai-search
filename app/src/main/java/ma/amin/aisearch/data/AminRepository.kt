@@ -25,7 +25,9 @@ import ma.amin.aisearch.core.data.QuestionParser
 import ma.amin.aisearch.core.data.RecordFilter
 import ma.amin.aisearch.core.data.RecordPage
 import ma.amin.aisearch.core.data.RecordQueryEngine
+import ma.amin.aisearch.core.data.SearchMemory
 import ma.amin.aisearch.core.data.SortSpec
+import ma.amin.aisearch.core.data.Verdict
 import ma.amin.aisearch.core.db.Db
 import java.io.File
 import java.io.FileOutputStream
@@ -121,11 +123,26 @@ class AminRepository(private val context: Context) {
   suspend fun ask(text: String, importIds: Set<Long>): Answer = locked { db ->
     val engine = engine(db)
     val question = QuestionParser(engine.columns(importIds)).parse(text)
-    QuestionAnswerer(engine).answer(question, importIds)
+    QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
   }
 
   /** Re-runs an already understood question (for example after the person removed one of its conditions). */
-  suspend fun answer(question: ParsedQuestion, importIds: Set<Long>): Answer = locked { QuestionAnswerer(engine(it)).answer(question, importIds) }
+  suspend fun answer(question: ParsedQuestion, importIds: Set<Long>): Answer =
+    locked { QuestionAnswerer(engine(it), SearchMemory(it)).answer(question, importIds) }
+
+  /** Remembers, on this phone only, what the person said about [record] for a search; null takes it back. */
+  suspend fun remember(memoryKey: String, record: MeterRowRecord, verdict: Verdict?) = locked {
+    val memory = SearchMemory(it)
+    when (verdict) {
+      Verdict.CONFIRMED -> memory.confirm(memoryKey, record)
+      Verdict.REJECTED -> memory.reject(memoryKey, record)
+      null -> memory.forget(memoryKey, record)
+    }
+  }
+
+  suspend fun memorySize(): Int = locked { SearchMemory(it).size() }
+
+  suspend fun clearMemory() = locked { SearchMemory(it).clear() }
 
   suspend fun duplicates(column: ColumnRef, filter: RecordFilter): DuplicateResult = locked { engine(it).duplicates(column, filter) }
 

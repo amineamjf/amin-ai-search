@@ -351,7 +351,8 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
   private fun splitOriginal(text: String): List<String> {
     val out = ArrayList<String>()
     val cur = StringBuilder()
-    for (ch in text) {
+    // "l'adresse", "d'Ahmed": the elided article is not a word to search for (a lone "D", as in "bloc D", still is).
+    for (ch in text.replace(ELISION, "")) {
       if (ch.isLetterOrDigit() || ch == 'ـ' || (ch in 'ً'..'ٟ')) cur.append(ch)
       else if (cur.isNotEmpty() && (ch == '.' || ch == ',') && cur.last().isDigit()) cur.append(ch) // 12.5 / 1,5
       else {
@@ -462,6 +463,8 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
   }
 
   companion object {
+    private val ELISION = Regex("(?<![\\p{L}\\p{N}])[lLdD]['’](?=\\p{L})")
+
     /** Light Arabic stemming: article and attached prepositions off the front, plural and feminine endings off the back. */
     fun stem(token: String): String {
       var t = token

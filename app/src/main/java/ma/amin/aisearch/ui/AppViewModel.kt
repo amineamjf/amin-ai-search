@@ -20,6 +20,7 @@ import ma.amin.aisearch.core.data.MeterRowRecord
 import ma.amin.aisearch.core.data.ParsedQuestion
 import ma.amin.aisearch.core.data.RecordFilter
 import ma.amin.aisearch.core.data.SortSpec
+import ma.amin.aisearch.core.data.Verdict
 import ma.amin.aisearch.data.ExportFormat
 import ma.amin.aisearch.data.ExportRequest
 import ma.amin.aisearch.data.ImportState
@@ -36,7 +37,15 @@ enum class Tab { ASK, DATA, FILES, TOOLS }
 enum class ViewMode { TABLE, CARDS }
 
 /** One question and its answer in the Ask tab. */
-data class ChatEntry(val id: Long, val text: String, val answer: Answer? = null, val loading: Boolean = true, val failed: Boolean = false)
+data class ChatEntry(
+  val id: Long,
+  val text: String,
+  val answer: Answer? = null,
+  val loading: Boolean = true,
+  val failed: Boolean = false,
+  /** What the person said about this answer's records, by row id. */
+  val verdicts: Map<Long, Verdict> = emptyMap(),
+)
 
 data class DataView(
   val conditions: List<Condition> = emptyList(),
@@ -68,6 +77,8 @@ data class UiState(
   val toolBusy: Boolean = false,
   val exporting: Boolean = false,
   val message: UiMessage? = null,
+  /** Number of choices in the learning memory. */
+  val memorySize: Int = 0,
 ) {
   val filter: RecordFilter get() = RecordFilter(data.conditions, selected)
 
@@ -95,6 +106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       // Reload files and columns after every import or deletion.
       app.imports.state.distinctUntilChangedBy { it.generation }.collect { reload() }
     }
+    viewModelScope.launch { refreshMemorySize() }
   }
 
   fun showTab(tab: Tab) = _state.update { it.copy(tab = tab) }
@@ -145,7 +157,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       try {
         val answer = repository.ask(q, _state.value.selected)
-        updateChat(id) { it.copy(answer = answer, loading = false) }
+        updateChat(id) { it.copy(answer = answer, loading = false, verdicts = verdictsOf(answer)) }
       } catch (c: CancellationException) {
         throw c
       } catch (t: Throwable) {
@@ -164,8 +176,46 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     updateChat(entryId) { it.copy(loading = true) }
     viewModelScope.launch {
       val answer = runCatching { repository.answer(changed, _state.value.selected) }.getOrNull()
-      updateChat(entryId) { it.copy(answer = answer ?: it.answer, loading = false, failed = answer == null) }
+      updateChat(entryId) {
+        it.copy(answer = answer ?: it.answer, loading = false, failed = answer == null, verdicts = answer?.let(::verdictsOf) ?: it.verdicts)
+      }
     }
+  }
+
+  // --- Learning memory ---
+
+  /** The person tapped "correct" or "not this one" on a result; tapping the same one again takes it back. */
+  fun judge(entryId: Long, memoryKey: String, record: MeterRowRecord, verdict: Verdict) {
+    val entry = _state.value.chat.firstOrNull { it.id == entryId } ?: return
+    val next = verdict.takeIf { entry.verdicts[record.rowId] != it }
+    viewModelScope.launch {
+      // The shown order is left alone (cards must not move under the finger); the next search uses the choice.
+      runCatching { repository.remember(memoryKey, record, next) }
+        .onSuccess {
+          updateChat(entryId) { it.copy(verdicts = if (next == null) it.verdicts - record.rowId else it.verdicts + (record.rowId to next)) }
+          refreshMemorySize()
+        }
+        .onFailure { message(R_ERROR_GENERIC, it) }
+    }
+  }
+
+  fun clearMemory() {
+    viewModelScope.launch {
+      runCatching { repository.clearMemory() }
+        .onSuccess { _state.update { s -> s.copy(chat = s.chat.map { it.copy(verdicts = emptyMap()) }) } }
+        .onFailure { message(R_ERROR_GENERIC, it) }
+      refreshMemorySize()
+    }
+  }
+
+  private suspend fun refreshMemorySize() {
+    runCatching { repository.memorySize() }.onSuccess { n -> _state.update { it.copy(memorySize = n) } }
+  }
+
+  private fun verdictsOf(answer: Answer): Map<Long, Verdict> = when (answer) {
+    is Answer.Records -> answer.verdicts
+    is Answer.Nearby -> answer.verdicts
+    else -> emptyMap()
   }
 
   /** Opens an answer's records in the data tab, where they can be sorted, filtered further and exported. */

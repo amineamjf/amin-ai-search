@@ -9,6 +9,12 @@ Excel / Word / PDF / CSV. Everything runs offline; nothing is uploaded.
 
 Started from the meter-database work done on a fork of Trawl (Apache License 2.0); its history is preserved here. See NOTICE.
 
+## Learning memory
+In the Ask tab each result can be marked **Correct** or **Not this one**. The next time the same thing is searched (whatever the wording), confirmed
+records come first and rejected ones last. Which records match never changes, an order asked for in the question ("sorted by name") is kept, and GPS
+results stay nearest first (a remembered choice is only marked). The memory is a separate table in the app's private database: it is not backed up, it
+survives importing a file again, it never modifies records or files, and Tools → Learning memory erases it.
+
 ## Build
 `./gradlew :core:jvmTest` runs the engine tests; `./gradlew :app:assembleRelease` builds the APK (debug-signed unless `-PaminKeystore=...` is given).
 The CI workflow does both and attaches the APK to the run.

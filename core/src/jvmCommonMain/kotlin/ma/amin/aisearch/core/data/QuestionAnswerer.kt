@@ -5,27 +5,57 @@ sealed class Answer {
   abstract val question: ParsedQuestion
 
   /** Matching records. [relaxed] means nothing matched as asked, so column-specific words were looked for in any column. */
-  data class Records(override val question: ParsedQuestion, val page: RecordPage, val relaxed: Boolean = false) : Answer()
+  data class Records(
+    override val question: ParsedQuestion,
+    val page: RecordPage,
+    val relaxed: Boolean = false,
+    /** The search as [SearchMemory] knows it; null when choices cannot be remembered for it. */
+    val memoryKey: String? = null,
+    /** What the person said before about the records of [page], by row id. */
+    val verdicts: Map<Long, Verdict> = emptyMap(),
+  ) : Answer()
   data class Count(override val question: ParsedQuestion, val count: Int, val relaxed: Boolean = false) : Answer()
   data class Groups(override val question: ParsedQuestion, val report: GroupReport) : Answer()
   /** Records near a GPS position, nearest first, each with its distance (see [Gps]). */
-  data class Nearby(override val question: ParsedQuestion, val center: Gps.Point, val radiusMeters: Double, val results: List<Gps.Nearby>) : Answer()
+  data class Nearby(
+    override val question: ParsedQuestion,
+    val center: Gps.Point,
+    val radiusMeters: Double,
+    val results: List<Gps.Nearby>,
+    val memoryKey: String? = null,
+    val verdicts: Map<Long, Verdict> = emptyMap(),
+  ) : Answer()
   data class Duplicates(override val question: ParsedQuestion, val result: DuplicateResult) : Answer()
   data class Aggregate(override val question: ParsedQuestion, val result: AggregateResult) : Answer()
 }
 
-/** Runs a [ParsedQuestion] against the imported records. */
-class QuestionAnswerer(private val engine: RecordQueryEngine) {
+/**
+ * Runs a [ParsedQuestion] against the imported records. With a [memory], records the person confirmed for the same search
+ * come first and rejected ones last; which records match, and their number, never change.
+ */
+class QuestionAnswerer(private val engine: RecordQueryEngine, private val memory: SearchMemory? = null) {
 
   fun answer(question: ParsedQuestion, importIds: Set<Long> = emptySet(), pageSize: Int = 50): Answer {
+    val memoryKey = memory?.let { SearchMemory.queryKey(question) }
     // "police 14588 sidi kacem": the police number sits inside the meter number, per commune (see [Police]).
     Police.parse(question.text)?.let { q ->
       val rows = Police.find(engine, q, importIds)
       val conds = listOf(Condition(ColumnRef.of(MeterField.METER), CondOp.CONTAINS, q.police))
-      return Answer.Records(question.copy(conditions = conds, intent = Intent.LIST), RecordPage(rows, rows.size, 0))
+      // Every candidate is already here (all communes), so remembered choices only reorder this list.
+      val picks = picks(memoryKey)
+      val ordered = order(rows, emptyList(), picks)
+      return Answer.Records(
+        question.copy(conditions = conds, intent = Intent.LIST), RecordPage(ordered, ordered.size, 0),
+        memoryKey = memoryKey, verdicts = verdicts(ordered, picks),
+      )
     }
     Gps.parse(question.text)?.let { q ->
-      return Answer.Nearby(question.copy(conditions = emptyList(), intent = Intent.LIST), q.center, q.radiusMeters, Gps.nearest(engine, q, importIds))
+      // Never reordered: nearest first is the point. A remembered choice is only marked.
+      val near = Gps.nearest(engine, q, importIds)
+      return Answer.Nearby(
+        question.copy(conditions = emptyList(), intent = Intent.LIST), q.center, q.radiusMeters, near,
+        memoryKey, verdicts(near.map { it.record }, picks(memoryKey)),
+      )
     }
     val filter = RecordFilter(question.conditions, importIds)
     return when (question.intent) {
@@ -48,12 +78,52 @@ class QuestionAnswerer(private val engine: RecordQueryEngine) {
           val r = relax(question)
           if (r != null) {
             val p = engine.page(RecordFilter(r.conditions, importIds), r.sort, 0, limit)
-            if (p.total > 0) return Answer.Records(r, if (r.limit != null) p.copy(total = minOf(p.total, r.limit)) else p, true)
+            if (p.total > 0) {
+              return records(r, if (r.limit != null) p.copy(total = minOf(p.total, r.limit)) else p, true, memoryKey, importIds, limit)
+            }
           }
         }
-        Answer.Records(question, capped)
+        records(question, capped, false, memoryKey, importIds, limit)
       }
     }
+  }
+
+  private fun records(
+    question: ParsedQuestion, page: RecordPage, relaxed: Boolean, memoryKey: String?, importIds: Set<Long>, limit: Int,
+  ): Answer.Records {
+    val picks = picks(memoryKey)
+    if (picks.isEmpty()) return Answer.Records(question, page, relaxed, memoryKey)
+    // An order the person asked for ("sorted by name", "the 5 highest") is kept as it is.
+    val rows = if (question.sort.isEmpty() && question.limit == null) {
+      val filter = RecordFilter(question.conditions, importIds)
+      // A confirmed record may be far down a long result: look it up among the matches, so it can never be a non-match.
+      val preferred = picks.filter { it.verdict == Verdict.CONFIRMED }.flatMap { find(filter, it) }
+      order(page.rows, preferred, picks).take(limit)
+    } else {
+      page.rows
+    }
+    return Answer.Records(question, page.copy(rows = rows), relaxed, memoryKey, verdicts(rows, picks))
+  }
+
+  private fun picks(memoryKey: String?): List<MemoryPick> = if (memoryKey == null) emptyList() else memory?.picks(memoryKey).orEmpty()
+
+  private fun find(filter: RecordFilter, pick: MemoryPick): List<MeterRowRecord> {
+    val column = pick.lookupField?.let { ColumnRef.of(it) } ?: ColumnRef.ANY
+    val narrowed = filter.copy(conditions = filter.conditions + Condition(column, CondOp.EQUALS, pick.lookupValue))
+    return engine.page(narrowed, emptyList(), 0, 50).rows.filter { SearchMemory.recordKey(it) == pick.recordKey }
+  }
+
+  /** Confirmed records first (in the order of [picks]), rejected ones last, the others as they were. */
+  private fun order(rows: List<MeterRowRecord>, extra: List<MeterRowRecord>, picks: List<MemoryPick>): List<MeterRowRecord> {
+    if (picks.isEmpty()) return rows
+    val rank = picks.withIndex().associate { (i, p) -> p.recordKey to if (p.verdict == Verdict.CONFIRMED) i - picks.size else 1 }
+    return (extra + rows).distinctBy { it.rowId }.sortedBy { rank[SearchMemory.recordKey(it)] ?: 0 }
+  }
+
+  private fun verdicts(rows: List<MeterRowRecord>, picks: List<MemoryPick>): Map<Long, Verdict> {
+    if (picks.isEmpty()) return emptyMap()
+    val byKey = picks.associate { it.recordKey to it.verdict }
+    return rows.mapNotNull { r -> byKey[SearchMemory.recordKey(r)]?.let { r.rowId to it } }.toMap()
   }
 
   /**

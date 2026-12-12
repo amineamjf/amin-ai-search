@@ -139,4 +139,11 @@
   <string name="gps_nearby">≈ %1$d م — غالبًا جار</string>
   <string name="language_title">اللغة</string>
   <string name="language_system">لغة النظام</string>
+  <string name="memory_correct">صحيح</string>
+  <string name="memory_wrong">ليس هذا</string>
+  <string name="memory_title">ذاكرة التعلّم</string>
+  <string name="memory_explain">النتائج التي تؤكدها تظهر أولًا عند البحث عن نفس الشيء. يبقى هذا على هاتفك فقط، ولا تُعدَّل ملفاتك أبدًا.</string>
+  <string name="memory_count">الاختيارات المحفوظة: %1$d</string>
+  <string name="memory_forget">نسيان كل الاختيارات</string>
+  <string name="memory_forget_message">سيُمحى كل ما تعلّمه التطبيق من اختياراتك. الملفات المستوردة لا تتأثر.</string>
 </resources>

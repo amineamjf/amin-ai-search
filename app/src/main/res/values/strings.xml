@@ -142,4 +142,11 @@
   <string name="lang_name_ar" translatable="false">العربية</string>
   <string name="lang_name_fr" translatable="false">Français</string>
   <string name="lang_name_en" translatable="false">English</string>
+  <string name="memory_correct">Correct</string>
+  <string name="memory_wrong">Not this one</string>
+  <string name="memory_title">Learning memory</string>
+  <string name="memory_explain">Results you mark as correct come first the next time you search for the same thing. This stays on this phone; your files are never changed.</string>
+  <string name="memory_count">Choices remembered: %1$d</string>
+  <string name="memory_forget">Forget all choices</string>
+  <string name="memory_forget_message">Everything learned from your choices is erased. Imported files are not affected.</string>
 </resources>

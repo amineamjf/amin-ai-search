@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Folder
@@ -82,6 +83,8 @@ import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
 import ma.amin.aisearch.core.data.ColumnRef
 import ma.amin.aisearch.core.data.MeterField
+import ma.amin.aisearch.core.data.MeterRowRecord
+import ma.amin.aisearch.core.data.Verdict
 import ma.amin.aisearch.data.ImportRefused
 import java.text.DateFormat
 import java.util.Date
@@ -266,6 +269,7 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
             fontWeight = FontWeight.Bold,
           )
           RecordCard(n.record, q.show, columns, onClick = { vm.showDetail(n.record) })
+          Judgement(vm, entry, answer.memoryKey, n.record)
         }
       }
       is Answer.Records -> {
@@ -275,9 +279,17 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
           style = MaterialTheme.typography.labelLarge,
         )
         if (answer.page.total == 0) Text(stringResource(R.string.no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for (r in answer.page.rows.take(5)) RecordCard(r, q.show, columns, onClick = { vm.showDetail(r) })
-        if (answer.page.rows.size > 5) {
-          Text(stringResource(R.string.and_more, answer.page.total - 5), style = MaterialTheme.typography.bodySmall)
+        // "and N more" opens the rest of the first page here, so a record further down can be confirmed too.
+        var all by rememberSaveable(entry.id) { mutableStateOf(false) }
+        val shown = if (all) answer.page.rows else answer.page.rows.take(5)
+        for (r in shown) {
+          RecordCard(r, q.show, columns, onClick = { vm.showDetail(r) })
+          Judgement(vm, entry, answer.memoryKey, r)
+        }
+        if (answer.page.total > shown.size) {
+          val more = stringResource(R.string.and_more, answer.page.total - shown.size)
+          if (shown.size < answer.page.rows.size) TextButton(onClick = { all = true }) { Text(more) }
+          else Text(more, style = MaterialTheme.typography.bodySmall)
         }
         if (answer.page.total > 0) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -287,6 +299,45 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
         }
       }
     }
+  }
+}
+
+/** "Correct" / "Not this one" under a result: what the learning memory is taught by. */
+@Composable
+private fun Judgement(vm: AppViewModel, entry: ChatEntry, memoryKey: String?, record: MeterRowRecord) {
+  if (memoryKey == null) return
+  val verdict = entry.verdicts[record.rowId]
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    for ((choice, label) in listOf(Verdict.CONFIRMED to R.string.memory_correct, Verdict.REJECTED to R.string.memory_wrong)) {
+      FilterChip(
+        selected = verdict == choice,
+        onClick = { vm.judge(entry.id, memoryKey, record, choice) },
+        label = { Text(stringResource(label)) },
+        leadingIcon = {
+          Icon(if (choice == Verdict.CONFIRMED) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, Modifier.size(16.dp))
+        },
+      )
+    }
+  }
+}
+
+/** What the learning memory holds, and the way to erase it. */
+@Composable
+private fun MemorySection(vm: AppViewModel, state: UiState) {
+  var confirm by remember { mutableStateOf(false) }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(R.string.memory_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.memory_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.memory_count, state.memorySize), style = MaterialTheme.typography.labelLarge)
+    OutlinedButton(onClick = { confirm = true }, enabled = state.memorySize > 0) { Text(stringResource(R.string.memory_forget)) }
+  }
+  if (confirm) {
+    AlertDialog(
+      onDismissRequest = { confirm = false }, title = { Text(stringResource(R.string.memory_forget)) },
+      text = { Text(stringResource(R.string.memory_forget_message)) },
+      confirmButton = { TextButton(onClick = { vm.clearMemory(); confirm = false }) { Text(stringResource(R.string.delete)) } },
+      dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+    )
   }
 }
 
@@ -597,6 +648,8 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     item { Text(stringResource(R.string.tab_tools), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
     item { LanguagePicker() }
+    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+    item { MemorySection(vm, state) }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { Text(stringResource(R.string.duplicates_title), style = MaterialTheme.typography.titleMedium) }
     item {

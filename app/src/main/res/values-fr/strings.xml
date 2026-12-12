@@ -139,4 +139,11 @@
   <string name="gps_nearby">≈ %1$d m — probablement un voisin</string>
   <string name="language_title">Langue</string>
   <string name="language_system">Langue du système</string>
+  <string name="memory_correct">Correct</string>
+  <string name="memory_wrong">Pas celui-ci</string>
+  <string name="memory_title">Mémoire d\'apprentissage</string>
+  <string name="memory_explain">Les résultats marqués comme corrects apparaissent en premier lors de la même recherche. Tout reste sur ce téléphone ; vos fichiers ne sont jamais modifiés.</string>
+  <string name="memory_count">Choix mémorisés : %1$d</string>
+  <string name="memory_forget">Oublier tous les choix</string>
+  <string name="memory_forget_message">Tout ce qui a été appris de vos choix sera effacé. Les fichiers importés ne sont pas touchés.</string>
 </resources>

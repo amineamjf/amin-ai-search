@@ -61,6 +61,11 @@ class FrenchQuestionTest {
     assertEquals(listOf("000201", "000204"), meters("quel est le téléphone de Karim Bennani"))
   }
 
+  @Test fun elidedArticlesAreNotSearchWords() {
+    assertEquals(listOf("000201", "000204"), meters("quelle est l'adresse de Karim Bennani"))
+    assertEquals(listOf("000201", "000204"), meters("l’adresse d'Karim Bennani"))
+  }
+
   @Test fun meterNumberWithoutLeadingZeros() {
     assertEquals(listOf("000201", "000201"), meters("compteur 201"))
   }
