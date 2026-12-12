@@ -202,4 +202,38 @@ class NearbyFlowTest {
       picture(layer)
     }
   }
+
+  private fun shell(command: String) = device.executeShellCommand(command)
+
+  /** A downloaded area must draw its streets with the network off, from what the download stored and nothing else. */
+  @Test fun d_downloadedAreaDrawsStreetsWithoutNetwork() {
+    allowTiles(true)
+    openNearby()
+    waitForMap("streets before the download") { it.getString("style") == "plan" && it.getInt("roads") > 0 }
+    MapTiles.clear(instrumentation.targetContext)
+    js("localStorage.setItem('boxes','[]')")
+    // The first press counts the tiles, the second one downloads them.
+    js("document.getElementById('dl').click()")
+    compose.waitUntil(60_000) { js("document.getElementById('dl').textContent").contains("(") }
+    Log.i("SHOT", "waiting for: download ${js("document.getElementById('dl').textContent")}")
+    js("document.getElementById('dl').click()")
+    compose.waitUntil(180_000) { js("JSON.parse(localStorage.getItem('boxes')||'[]').length") == "1" }
+    Log.i("SHOT", "waiting for: map stored ${MapTiles.sizeBytes(instrumentation.targetContext)} bytes")
+    try {
+      shell("svc wifi disable")
+      shell("svc data disable")
+      Thread.sleep(3000)
+      // A new page: nothing left in memory from before.
+      MapBridge.lastReport = ""
+      compose.activityRule.scenario.recreate()
+      waitForMap("streets with the network off") {
+        it.getString("style") == "plan" && it.getInt("roads") > 0 && it.getInt("meters") >= 1
+      }
+      Thread.sleep(3000)
+      picture("nonetwork")
+    } finally {
+      shell("svc wifi enable")
+      shell("svc data enable")
+    }
+  }
 }
