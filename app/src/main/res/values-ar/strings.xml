@@ -218,4 +218,16 @@
   <string name="nearby_open_maps">فتح في الخرائط</string>
   <string name="nearby_no_maps_app">لا يوجد تطبيق خرائط لفتح هذا الموقع.</string>
   <string name="nearby_back">رجوع</string>
+  <string name="offline_map_import">استيراد خريطة GeoJSON دون إنترنت</string>
+  <string name="offline_map_change">تغيير الخريطة</string>
+  <string name="offline_map_local">خريطة محفوظة محلياً</string>
+  <string name="offline_map_details">%1$s · %2$d مساراً أو حداً</string>
+  <string name="offline_map_not_loaded">لم تُحمّل خريطة بعد. اختر ملف GeoJSON من الهاتف.</string>
+  <string name="offline_map_saved">تم حفظ الخريطة على الهاتف وأصبحت متاحة دون إنترنت.</string>
+  <string name="offline_map_import_failed">تعذر استيراد الخريطة.</string>
+  <string name="offline_map_read_failed">تعذر قراءة ملف الخريطة المحدد.</string>
+  <string name="offline_map_save_failed">تعذر حفظ الخريطة على الهاتف.</string>
+  <string name="offline_map_points">العدادات القريبة: %1$d · %2$s</string>
+  <string name="offline_map_gps_ready">موقع GPS متاح</string>
+  <string name="offline_map_gps_missing">موقع GPS غير متاح</string>
 </resources>
