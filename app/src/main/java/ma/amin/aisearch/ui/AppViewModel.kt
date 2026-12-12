@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ma.amin.aisearch.AminApp
+import ma.amin.aisearch.core.data.SkillException
+import ma.amin.aisearch.core.data.SkillPackInfo
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
 import ma.amin.aisearch.core.data.ColumnRef
