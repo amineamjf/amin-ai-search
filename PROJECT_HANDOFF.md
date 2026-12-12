@@ -51,8 +51,19 @@
 * `Gps.parse`: uses `MapLink`, accepts the Arabic comma, and a distance with a unit (`300 متر`, `250m`, `2 km`) sets the radius (5 m–10 km). Tests: `MapLinkTest`.
 * NOT tested on a phone. NOT done: share-to-app intent.
 
+### Stage 3b — "Nearby meters" (DONE; verified on a CI emulator, NOT on a real phone)
+* Ask tab button → `ui/Nearby.kt`: permission asked on press, `data/LocationFinder.kt` (Android LocationManager, no Play services, 20 s, stops at 15 m accuracy), offline position sketch (no streets), 50/100/300/1000 m, 30 nearest, full record on tap (list or map), "Open in Maps" (`geo:`). The position is never stored.
+* `Gps.search` scans every row of the area (the old 5000-row cap could hide the closest meter).
+* Bug found by the emulator test and fixed: `Latitude`/`Longitude`/`lat`/`lng` headers were not recognised (only `Coord X`/`Coord Y`). Files imported earlier keep their old mapping: re-import them.
+* CI job `emulator` (`tools/emulator_test.sh`, `NearbyFlowTest`, API 34): refusal message, grant, nearest-first distances, record dialog from list and map; small screenshots are printed base64 in the log (synthetic data).
+* Not tested: real GPS/indoors, Galaxy A06, approximate-only permission, location switched off, no-fix timeout, "Open in Maps", Arabic/French layout, large real files.
+* Observed, not fixed (pre-existing): the header line "N records" counts the header row (3 data rows show as 4).
+* The owner asked: do not ask him to uninstall or replace the installed APK; no signing change or data migration until backup/restore is verified on his phone.
+
 ## Next (not started)
-* Stage 3b, visible UI, show the owner a mockup first: "my location" button (LocationManager, ACCESS_FINE_LOCATION, no Play services), "open in Google Maps" per result (`geo:` intent), a clear message for short links.
+* The sketch is a functional first step, NOT the final map. Required objectives remain: professional map design, offline maps (user-imported MBTiles, GeoJSON boundaries), reuse from Meter Proof / Smart Remplacement, possible 3D.
+* A clear message for short Google Maps links (approved wording not yet confirmed).
+* Offered to the owner: a side-by-side test APK (different applicationId) so he can try on his phone without touching the installed app. Waiting for his answer.
 
 ## Stages 4–7 (from the original plan)
 1. GPS/nearby remaining: results on a map, pick a point on the map; optional lat/lon swap detection and bearing.

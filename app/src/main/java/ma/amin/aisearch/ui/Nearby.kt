@@ -235,6 +235,7 @@ private fun PositionMap(vm: AppViewModel, center: Gps.Point, nearby: NearbyState
       }
       drawText(measurer, "N ↑", Offset(8.dp.toPx(), 8.dp.toPx()), TextStyle(color = colors.onSurface, fontSize = 13.sp))
       drawText(measurer, ringLabel, Offset(8.dp.toPx(), size.height - 24.dp.toPx()), TextStyle(color = colors.onSurface, fontSize = 13.sp))
+      drawCircle(colors.primary, 6.dp.toPx(), middle)
       // Farthest first, so the nearest number stays on top where several share a building.
       for (i in points.indices.reversed()) {
         val at = place(size.width, size.height, points[i].second)
@@ -242,8 +243,8 @@ private fun PositionMap(vm: AppViewModel, center: Gps.Point, nearby: NearbyState
         val number = measurer.measure("${i + 1}", TextStyle(color = colors.onTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold))
         drawText(number, topLeft = Offset(at.x - number.size.width / 2, at.y - number.size.height / 2))
       }
-      drawCircle(colors.surface, 9.dp.toPx(), middle)
-      drawCircle(colors.primary, 6.dp.toPx(), middle)
+      // Your position last, as a ring: a meter at zero metres keeps its number visible inside it.
+      drawCircle(colors.primary, 15.dp.toPx(), middle, style = Stroke(3.dp.toPx()))
     }
     Text(stringResource(R.string.nearby_map_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
   }

@@ -116,5 +116,12 @@ class NearbyFlowTest {
     compose.onNodeWithText("CLIENT ZERO", substring = true).performClick()
     waitFor(text(R.string.record_details), 10_000)
     picture("detail")
+    compose.onNodeWithText(text(R.string.close)).performClick()
+    // The middle of the sketch is the meter at zero metres.
+    scrollTo(text(R.string.nearby_map_note))
+    compose.onNodeWithTag("nearby_map").performClick()
+    waitFor(text(R.string.record_details), 10_000)
+    waitFor("CLIENT ZERO", 10_000)
+    picture("maptap")
   }
 }
