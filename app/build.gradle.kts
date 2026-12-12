@@ -38,6 +38,15 @@ android {
       isMinifyEnabled = false
       signingConfig = if (aminKeystore != null) signingConfigs.getByName("amin") else signingConfigs.getByName("debug")
     }
+    // Side-by-side QA install: a distinct package name and the public debug key ensure this build
+    // cannot replace the user's existing production app or access its private app data.
+    create("qa") {
+      initWith(getByName("release"))
+      applicationIdSuffix = ".test"
+      versionNameSuffix = "-test"
+      isDebuggable = true
+      signingConfig = signingConfigs.getByName("debug")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
