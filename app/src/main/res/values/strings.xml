@@ -221,4 +221,16 @@
   <string name="nearby_open_maps">Open in Maps</string>
   <string name="nearby_no_maps_app">No map app can open this position.</string>
   <string name="nearby_back">Back</string>
+  <string name="offline_map_import">Import offline GeoJSON map</string>
+  <string name="offline_map_change">Change map</string>
+  <string name="offline_map_local">Offline map saved</string>
+  <string name="offline_map_details">%1$s · %2$d map lines</string>
+  <string name="offline_map_not_loaded">No map loaded. Choose a GeoJSON file from your phone.</string>
+  <string name="offline_map_saved">Map saved on this phone and available offline.</string>
+  <string name="offline_map_import_failed">Could not import the map.</string>
+  <string name="offline_map_read_failed">Could not read the selected map file.</string>
+  <string name="offline_map_save_failed">Could not save the map on this phone.</string>
+  <string name="offline_map_points">Nearby meters: %1$d · %2$s</string>
+  <string name="offline_map_gps_ready">GPS position available</string>
+  <string name="offline_map_gps_missing">GPS position unavailable</string>
 </resources>
