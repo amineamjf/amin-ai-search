@@ -98,7 +98,9 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
   val locate = rememberLocate(vm)
   BackHandler { vm.closeNearby() }
   Surface(Modifier.fillMaxSize()) {
-    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+      Modifier.testTag("nearby_list"), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
       item {
         Row(verticalAlignment = Alignment.CenterVertically) {
           IconButton(onClick = { vm.closeNearby() }) {
@@ -155,7 +157,6 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
       }
       val center = nearby.fix?.point
       if (center != null && nearby.searched && nearby.phase == NearbyPhase.READY) {
-        item { PositionMap(vm, center, nearby) }
         item {
           when {
             nearby.withCoordinates == 0 -> Text(stringResource(R.string.nearby_no_coordinates), color = MaterialTheme.colorScheme.error)
@@ -169,6 +170,8 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
             }
           }
         }
+        // Below the message, so "nothing found" is never pushed off a small screen by the map.
+        item { PositionMap(vm, center, nearby) }
         itemsIndexed(nearby.results, key = { _, n -> n.record.rowId }) { index, n ->
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val label = if (n.closeness == Gps.Closeness.PROBABLE) R.string.gps_probable else R.string.gps_nearby

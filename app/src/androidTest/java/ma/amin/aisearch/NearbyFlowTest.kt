@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -97,14 +98,21 @@ class NearbyFlowTest {
     picture("denied")
   }
 
+  private fun scrollTo(value: String) =
+    compose.onNodeWithTag("nearby_list").performScrollToNode(hasText(value, substring = true))
+
   @Test fun b_grantedPermissionListsNearestFirstAndOpensTheRecord() {
     openNearby()
     tapSystemButton("permission_allow_foreground_only_button")
-    waitFor("CLIENT ZERO")
-    compose.onNodeWithTag("nearby_map").assertExists()
-    assert(!exists("CLIENT FAR"))
     waitFor(text(R.string.nearby_showing, 2, 2, 100))
     picture("results")
+    scrollTo("CLIENT ZERO")
+    waitFor("1.  " + text(R.string.gps_probable, 0), 10_000)
+    picture("nearest")
+    scrollTo("CLIENT SEVENTEEN")
+    waitFor("2.  " + text(R.string.gps_nearby, 17), 10_000)
+    assert(!exists("CLIENT FAR"))
+    scrollTo("CLIENT ZERO")
     compose.onNodeWithText("CLIENT ZERO", substring = true).performClick()
     waitFor(text(R.string.record_details), 10_000)
     picture("detail")

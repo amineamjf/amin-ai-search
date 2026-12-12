@@ -113,4 +113,11 @@ class GpsTest {
     assertClose(92.0, east, 1.0)
     assertClose(111.2, north, 1.0)
   }
+
+  @Test fun plainLatitudeAndLongitudeHeadersAreCoordinates() {
+    for ((lat, lon) in listOf("Latitude" to "Longitude", "LAT" to "LNG", "GPS Latitude" to "GPS Longitude", "خط العرض" to "خط الطول")) {
+      assertEquals(lat, MeterField.LATITUDE, MeterField.detect(lat))
+      assertEquals(lon, MeterField.LONGITUDE, MeterField.detect(lon))
+    }
+  }
 }

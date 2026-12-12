@@ -176,6 +176,9 @@ enum class MeterField(val key: String) {
       "notel1cli" to PHONE,
       "coordx" to LATITUDE,
       "coordy" to LONGITUDE,
+      // Plain GPS column names, as whole headers only.
+      "latitude" to LATITUDE, "lat" to LATITUDE, "gpslatitude" to LATITUDE, "خطالعرض" to LATITUDE,
+      "longitude" to LONGITUDE, "lon" to LONGITUDE, "lng" to LONGITUDE, "gpslongitude" to LONGITUDE, "خطالطول" to LONGITUDE,
     )
 
     private val PREFIX_ONLY = setOf("tel", "cin", "cni", "fixe")
