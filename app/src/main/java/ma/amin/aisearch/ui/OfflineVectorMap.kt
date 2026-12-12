@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ma.amin.aisearch.core.data.Gps
 import org.json.JSONArray
@@ -95,8 +96,8 @@ private fun parseOfflineGeoJson(source: String, name: String): OfflineVectorMap 
     "Feature" -> addGeometry(root.optJSONObject("geometry"))
     else -> addGeometry(root)
   }
-  require(lines.isNotEmpty()) { "GeoJSON لا يحتوي على خطوط أو حدود طرق/مبانٍ قابلة للرسم." }
-  require(lines.sumOf { it.size } <= 1_500_000) { "الخريطة كبيرة جداً للرسم على الهاتف." }
+  require(lines.isNotEmpty())
+  require(lines.sumOf { it.size } <= 1_500_000)
   return OfflineVectorMap(lines, name)
 }
 
@@ -116,11 +117,11 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= OFFLINE_MAP_LIMIT) { "حجم الخريطة يتجاوز 35 ميغابايت." }
+            require(total <= OFFLINE_MAP_LIMIT)
             out.write(buffer, 0, count)
           }
           out.toByteArray()
-        } ?: error("تعذر قراءة ملف الخريطة.")
+        } ?: error(context.getString(ma.amin.aisearch.R.string.offline_map_read_failed))
         val displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "offline-map.geojson"
         val parsed = parseOfflineGeoJson(bytes.toString(Charsets.UTF_8), displayName)
         val target = offlineMapFile(context)
@@ -131,9 +132,9 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
         parsed
       }.onSuccess {
         map = it
-        Toast.makeText(context, "تم حفظ الخريطة محلياً. ستبقى متاحة دون إنترنت.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(ma.amin.aisearch.R.string.offline_map_saved), Toast.LENGTH_LONG).show()
       }.onFailure {
-        Toast.makeText(context, it.message ?: "فشل استيراد الخريطة.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, it.message ?: context.getString(ma.amin.aisearch.R.string.offline_map_import_failed), Toast.LENGTH_LONG).show()
       }
     }
   }
@@ -155,9 +156,9 @@ fun OfflineVectorMapPanel(nearby: NearbyState, onMeterClick: (ma.amin.aisearch.c
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedButton(onClick = { picker.launch(arrayOf("application/geo+json", "application/json", "application/octet-stream", "*/*")) }) {
-        Text(if (map == null) "استيراد خريطة GeoJSON" else "تغيير الخريطة")
+        Text(if (map == null) context.getString(ma.amin.aisearch.R.string.offline_map_import) else context.getString(ma.amin.aisearch.R.string.offline_map_change))
       }
-      if (map != null) Text("خريطة محلية", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+      if (map != null) Text(stringResource(ma.amin.aisearch.R.string.offline_map_local), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
     }
     Text(
       map?.let { "${it.name} · ${it.lines.size} مسار/حد" } ?: "لم تُحمّل خريطة بعد. اختر ملف GeoJSON من ملفات الهاتف.",
