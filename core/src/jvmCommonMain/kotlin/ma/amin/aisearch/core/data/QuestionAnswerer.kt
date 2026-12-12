@@ -62,9 +62,15 @@ class QuestionAnswerer(private val engine: RecordQueryEngine) {
    */
   fun relax(question: ParsedQuestion): ParsedQuestion? {
     var changed = false
+    // With words in the question ("Saada 407") a short number is a house number: whole word only, never inside 1407 or 4071.
+    val hasWords = question.conditions.any { c -> MeterText.key(c.value).any { it.isLetter() } }
     val loosened = question.conditions.map { c ->
       when {
         c.op == CondOp.CONTAINS && !c.column.isAny -> { changed = true; c.copy(column = ColumnRef.ANY) }
+        hasWords && c.op == CondOp.EQUALS && c.column.isAny && c.value.length <= 5 && MeterText.isAllDigits(MeterText.key(c.value)) -> {
+          changed = true
+          c.copy(op = CondOp.CONTAINS_WORD)
+        }
         c.op == CondOp.EQUALS && c.column.isAny -> { changed = true; c.copy(op = CondOp.CONTAINS) }
         c.op == CondOp.EQUALS && !c.column.isAny && MeterText.key(c.value).any { it.isLetter() } -> {
           changed = true

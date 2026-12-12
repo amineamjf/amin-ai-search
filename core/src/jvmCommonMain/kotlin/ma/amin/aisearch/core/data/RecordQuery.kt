@@ -31,6 +31,8 @@ enum class CondOp {
   ANY_OF,
   /** Contains any of [Condition.values] (each one's words). */
   CONTAINS_ANY,
+  /** The value is a whole word of the row (a house number: 407 is not found in 1407 or 4071). */
+  CONTAINS_WORD,
 }
 
 data class Condition(
@@ -294,6 +296,11 @@ class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStor
         existsCell(c.column, args) { a -> a += "%$key"; "c.value_key LIKE ?" }
       }
       CondOp.CONTAINS -> containsSql(c.column, c.value, args) ?: return null
+      CondOp.CONTAINS_WORD -> {
+        val w = MeterText.tokens(c.value).firstOrNull() ?: return null
+        args += "\"" + w.replace("\"", "") + "\""
+        "r.id IN (SELECT rowid FROM meter_rows_fts WHERE meter_rows_fts MATCH ?)"
+      }
       CondOp.CONTAINS_ANY -> {
         val parts = c.values.mapNotNull { v -> containsSql(c.column, v, args) }
         if (parts.isEmpty()) return null

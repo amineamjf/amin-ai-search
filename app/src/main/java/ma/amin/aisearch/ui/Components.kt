@@ -129,6 +129,7 @@ fun describe(c: Condition, columns: List<ColumnInfo>): String {
     CondOp.EMPTY -> stringResource(R.string.cond_empty, column)
     CondOp.NOT_EMPTY -> stringResource(R.string.cond_not_empty, column)
     CondOp.ANY_OF -> stringResource(R.string.cond_equals, column, values)
+    CondOp.CONTAINS_WORD -> stringResource(R.string.cond_contains, column, c.value)
     CondOp.CONTAINS_ANY -> stringResource(R.string.cond_contains, column, values)
   }
 }

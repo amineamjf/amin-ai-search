@@ -443,7 +443,7 @@ private fun FilterDialog(columns: List<ColumnInfo>, onDismiss: () -> Unit, onAdd
   var op by remember { mutableStateOf(ma.amin.aisearch.core.data.CondOp.CONTAINS) }
   var value by remember { mutableStateOf("") }
   var value2 by remember { mutableStateOf("") }
-  val ops = ma.amin.aisearch.core.data.CondOp.entries.filter { it != ma.amin.aisearch.core.data.CondOp.ANY_OF && it != ma.amin.aisearch.core.data.CondOp.CONTAINS_ANY }
+  val ops = ma.amin.aisearch.core.data.CondOp.entries.filter { it != ma.amin.aisearch.core.data.CondOp.ANY_OF && it != ma.amin.aisearch.core.data.CondOp.CONTAINS_ANY && it != ma.amin.aisearch.core.data.CondOp.CONTAINS_WORD }
   val needsValue = op != ma.amin.aisearch.core.data.CondOp.EMPTY && op != ma.amin.aisearch.core.data.CondOp.NOT_EMPTY
   AlertDialog(
     onDismissRequest = onDismiss, title = { Text(stringResource(R.string.add_filter)) },
