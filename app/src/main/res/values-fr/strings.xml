@@ -183,4 +183,18 @@
   <string name="restore_confirm_title">Remplacer les données actuelles ?</string>
   <string name="restore_confirm_message">Les fichiers actuellement importés sont remplacés par ceux de la sauvegarde. Une copie des données actuelles est conservée dans l\'application jusqu\'à la prochaine restauration.</string>
   <string name="restore_confirm_action">Remplacer</string>
+  <string name="skills_title">Compétences (terminologie locale)</string>
+  <string name="skills_explain">Importez un pack de compétences (JSON ou ZIP) avec vos termes, synonymes et noms de colonnes. Les packs restent sur ce téléphone, démarrent inactifs et ne rendent jamais les nombres approximatifs.</string>
+  <string name="skills_import">Importer un pack</string>
+  <string name="skills_none">Aucun pack pour le moment.</string>
+  <string name="skills_active">Actif</string>
+  <string name="skills_inactive">Inactif</string>
+  <string name="skills_test">Tester</string>
+  <string name="skills_edit">Modifier</string>
+  <string name="skills_export">Exporter</string>
+  <string name="skills_save">Enregistrer</string>
+  <string name="skills_report">Rapport des compétences</string>
+  <string name="skills_delete_title">Supprimer ce pack ?</string>
+  <string name="skills_delete_message">Une copie est conservée dans l\'historique. Vos données ne sont pas touchées.</string>
+  <string name="skills_imported">Pack %1$s (%2$s) importé. Testez-le, puis activez-le.</string>
 </resources>

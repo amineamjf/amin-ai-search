@@ -79,6 +79,11 @@ data class UiState(
   val message: UiMessage? = null,
   /** Number of choices in the learning memory. */
   val memorySize: Int = 0,
+  val skills: List<SkillPackInfo> = emptyList(),
+  /** Plain-text result of the last skills action (import problems, test results). */
+  val skillReport: String? = null,
+  /** Pack being edited: id and its JSON text. */
+  val skillEdit: Pair<String, String>? = null,
 ) {
   val filter: RecordFilter get() = RecordFilter(data.conditions, selected)
 
@@ -107,6 +112,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       app.imports.state.distinctUntilChangedBy { it.generation }.collect { reload() }
     }
     viewModelScope.launch { refreshMemorySize() }
+    viewModelScope.launch { refreshSkills() }
   }
 
   val diagnostics get() = repository.diagnostics
@@ -335,6 +341,77 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       _state.update { it.copy(toolBusy = false, comparison = result) }
     }
   }
+
+  // --- Skills packs ---
+
+  private suspend fun refreshSkills() {
+    val list = runCatching { repository.skills() }.getOrDefault(emptyList())
+    _state.update { it.copy(skills = list) }
+  }
+
+  private fun skillProblem(t: Throwable): String = if (t is SkillException) t.problems.joinToString("\n") { "• $it" } else (t.message ?: t.toString())
+
+  fun skillImport(uri: Uri) {
+    viewModelScope.launch {
+      try {
+        val p = repository.skillImport(uri)
+        refreshSkills()
+        _state.update { it.copy(skillReport = null, message = UiMessage(ma.amin.aisearch.R.string.skills_imported, listOf(p.name, p.version))) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        _state.update { it.copy(skillReport = skillProblem(t)) }
+      }
+    }
+  }
+
+  fun skillSetActive(id: String, active: Boolean) {
+    viewModelScope.launch { runCatching { repository.skillSetActive(id, active) }.onFailure { message(R_ERROR_GENERIC, it) }; refreshSkills() }
+  }
+
+  fun skillDelete(id: String) {
+    viewModelScope.launch { runCatching { repository.skillDelete(id) }.onFailure { message(R_ERROR_GENERIC, it) }; refreshSkills() }
+  }
+
+  fun skillTest(id: String) {
+    viewModelScope.launch {
+      val results = runCatching { repository.skillTest(id, _state.value.selected) }.getOrElse { _state.update { s -> s.copy(skillReport = skillProblem(it)) }; return@launch }
+      val failed = results.filter { !it.passed }
+      val text = buildString {
+        append(results.size - failed.size).append(" / ").append(results.size).append('\n')
+        for (f in failed) append("✗ ").append(f.example.question).append(" — ").append(f.problems.joinToString("; ")).append('\n')
+      }
+      _state.update { it.copy(skillReport = text.trim()) }
+    }
+  }
+
+  fun skillEdit(id: String?) {
+    if (id == null) { _state.update { it.copy(skillEdit = null) }; return }
+    viewModelScope.launch {
+      val text = runCatching { repository.skillText(id) }.getOrNull() ?: return@launch
+      _state.update { it.copy(skillEdit = id to text) }
+    }
+  }
+
+  fun skillSave(text: String) {
+    viewModelScope.launch {
+      try {
+        repository.skillSave(text)
+        refreshSkills()
+        _state.update { it.copy(skillEdit = null, skillReport = null) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        _state.update { it.copy(skillReport = skillProblem(t)) }
+      }
+    }
+  }
+
+  fun skillExport(id: String, uri: Uri) {
+    viewModelScope.launch { runCatching { repository.skillExport(id, uri) }.onFailure { message(R_ERROR_GENERIC, it) } }
+  }
+
+  fun dismissSkillReport() { _state.update { it.copy(skillReport = null) } }
 
   // --- Backup ---
 

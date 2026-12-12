@@ -1,0 +1,24 @@
+{
+  "format": "amin-skills-pack",
+  "schema": 1,
+  "id": "meter-basics",
+  "name": "Meter basics (example)",
+  "version": "1.0",
+  "author": "example",
+  "description": "Small synthetic example: abbreviations, header names and one rule.",
+  "synonyms": [
+    { "terms": ["imm", "immeuble", "عمارة"], "note": "building" },
+    { "terms": ["hay", "quartier", "حي"] }
+  ],
+  "fieldMappings": [
+    { "field": "meter", "headers": ["N° CPT"], "questionWords": ["cpt"] },
+    { "field": "phone", "headers": ["GSM"], "questionWords": ["mobile", "gsm"] }
+  ],
+  "searchRules": [
+    { "id": "mono", "anyWords": ["mono"], "field": "meter_type", "op": "contains", "value": "monophas" }
+  ],
+  "examples": [
+    { "question": "mobile de Karim Bennani", "expect": { "show": ["phone"] } },
+    { "question": "mono", "expect": { "conditions": [ { "field": "meter_type", "op": "contains", "valueContains": "monophas" } ] } }
+  ]
+}

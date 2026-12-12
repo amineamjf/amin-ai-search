@@ -28,6 +28,13 @@ import ma.amin.aisearch.core.data.RecordQueryEngine
 import ma.amin.aisearch.core.data.DiagKind
 import ma.amin.aisearch.core.data.Diagnostics
 import ma.amin.aisearch.core.data.SearchMemory
+import ma.amin.aisearch.core.data.SkillException
+import ma.amin.aisearch.core.data.SkillPack
+import ma.amin.aisearch.core.data.SkillPackCodec
+import ma.amin.aisearch.core.data.SkillPackInfo
+import ma.amin.aisearch.core.data.SkillStore
+import ma.amin.aisearch.core.data.SkillTestResult
+import ma.amin.aisearch.core.data.SkillTests
 import ma.amin.aisearch.core.data.SortSpec
 import ma.amin.aisearch.core.data.Verdict
 import ma.amin.aisearch.core.db.Db
@@ -130,7 +137,9 @@ class AminRepository(private val context: Context) {
   suspend fun ask(text: String, importIds: Set<Long>): Answer = locked { db ->
     val started = System.nanoTime()
     val engine = engine(db)
-    val question = QuestionParser(engine.columns(importIds)).parse(text)
+    val columns = engine.columns(importIds)
+    val skills = runCatching { SkillStore(db).activeSet() }.getOrNull()
+    val question = if (skills == null || skills.isEmpty) QuestionParser(columns).parse(text) else skills.parse(text, columns)
     val answer = QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
     val kind = if (answer is Answer.Approximate) DiagKind.FUZZY else Diagnostics.classify(text)
     val rows = when (answer) {
@@ -142,6 +151,52 @@ class AminRepository(private val context: Context) {
     }
     diagnostics.add(Diagnostics.Entry(kind, (System.nanoTime() - started) / 1_000_000, rows))
     answer
+  }
+
+  // ---- Skills packs (local terminology) ----
+  suspend fun skills(): List<SkillPackInfo> = locked { SkillStore(it).list() }
+
+  /** Reads a JSON/ZIP pack and stores it (inactive until the person activates it). Throws [SkillException] when refused. */
+  suspend fun skillImport(uri: Uri): SkillPack = locked { db ->
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(SkillPackCodec.MAX_CHARS + 1) }
+      ?: throw SkillException(listOf("cannot read the file"))
+    if (bytes.size > SkillPackCodec.MAX_CHARS) throw SkillException(listOf("file too large"))
+    val pack = SkillPackCodec.parseAny(bytes)
+    SkillStore(db).install(pack)
+    pack
+  }
+
+  suspend fun skillText(id: String): String? = locked { SkillStore(it).body(id) }
+
+  /** Saves edited pack text (validated first; a refused text changes nothing). */
+  suspend fun skillSave(text: String): SkillPack = locked { db ->
+    val pack = SkillPackCodec.parse(text)
+    val store = SkillStore(db)
+    store.install(pack, allowOlder = true)
+    MeterField.extraHeaders = store.activeSet().headerAliases()
+    pack
+  }
+
+  suspend fun skillSetActive(id: String, active: Boolean) = locked { db ->
+    val store = SkillStore(db)
+    store.setActive(id, active)
+    MeterField.extraHeaders = store.activeSet().headerAliases()
+  }
+
+  suspend fun skillDelete(id: String) = locked { db ->
+    val store = SkillStore(db)
+    store.delete(id)
+    MeterField.extraHeaders = store.activeSet().headerAliases()
+  }
+
+  suspend fun skillTest(id: String, importIds: Set<Long>): List<SkillTestResult> = locked { db ->
+    val pack = SkillStore(db).get(id) ?: return@locked emptyList()
+    SkillTests.run(pack, engine(db).columns(importIds))
+  }
+
+  suspend fun skillExport(id: String, uri: Uri): Boolean = locked { db ->
+    val text = SkillStore(db).body(id) ?: return@locked false
+    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
   }
 
   /** Re-runs an already understood question (for example after the person removed one of its conditions). */
@@ -300,6 +355,11 @@ class AminRepository(private val context: Context) {
     runCatching { db.exec("PRAGMA cache_size=-16000") }
     runCatching { db.exec("PRAGMA temp_store=FILE") }
     MeterWorkbookStore(db).ensureSchema()
+    runCatching {
+      val skills = SkillStore(db)
+      skills.ensure()
+      MeterField.extraHeaders = skills.activeSet().headerAliases()
+    }
     database = db
     return db
   }

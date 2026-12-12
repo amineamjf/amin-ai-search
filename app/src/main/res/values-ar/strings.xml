@@ -183,4 +183,18 @@
   <string name="restore_confirm_title">استبدال البيانات الحالية؟</string>
   <string name="restore_confirm_message">ستُستبدل الملفات المستوردة حاليًا بتلك الموجودة في النسخة الاحتياطية. تُحفظ نسخة من البيانات الحالية داخل التطبيق حتى الاستعادة التالية.</string>
   <string name="restore_confirm_action">استبدال</string>
+  <string name="skills_title">المهارات (مصطلحات محلية)</string>
+  <string name="skills_explain">استورد حزمة مهارات (JSON أو ZIP) تحتوي مصطلحاتك ومرادفاتك وأسماء الأعمدة. تبقى الحزم على هذا الهاتف، وتبدأ غير مفعلة، ولا تجعل الأرقام تقريبية أبدًا.</string>
+  <string name="skills_import">استيراد حزمة</string>
+  <string name="skills_none">لا توجد حزم بعد.</string>
+  <string name="skills_active">مفعّلة</string>
+  <string name="skills_inactive">غير مفعّلة</string>
+  <string name="skills_test">اختبار</string>
+  <string name="skills_edit">تعديل</string>
+  <string name="skills_export">تصدير</string>
+  <string name="skills_save">حفظ</string>
+  <string name="skills_report">تقرير المهارات</string>
+  <string name="skills_delete_title">حذف هذه الحزمة؟</string>
+  <string name="skills_delete_message">تُحفظ نسخة في السجل. بياناتك لا تُمسّ.</string>
+  <string name="skills_imported">تم استيراد الحزمة %1$s (%2$s). اختبرها ثم فعّلها.</string>
 </resources>

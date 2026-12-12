@@ -132,6 +132,12 @@ enum class MeterField(val key: String) {
   companion object {
     fun fromKey(key: String?): MeterField? = entries.firstOrNull { it.key == key }
 
+    /**
+     * Header names added by the person's active skill packs (folded header → field). Consulted before the built-in rules. They only
+     * affect files imported after they were set; imported copies keep the fields they were recognised with.
+     */
+    @Volatile var extraHeaders: Map<String, MeterField> = emptyMap()
+
     private val NOT_A_FIELD = listOf(
       "index", "releve", "consommation", "consumption", "reading", "date", "montant", "amount", "solde",
       "قراءه", "استهلاك", "تاريخ", "مبلغ", "رصيد",
@@ -178,6 +184,7 @@ enum class MeterField(val key: String) {
     fun detect(header: String): MeterField? {
       val k = MeterText.key(header)
       if (k.isEmpty()) return null
+      extraHeaders[k]?.let { return it }
       KNOWN_HEADERS[k]?.let { return it }
       // Readings, dates and amounts mention the meter ("Index compteur") but are not its number.
       if (NOT_A_FIELD.any { k.contains(it) }) return null

@@ -186,4 +186,18 @@
   <string name="restore_confirm_title">Replace current data?</string>
   <string name="restore_confirm_message">The files currently imported are replaced by the ones in the backup. A copy of the current data is kept inside the app until the next restore.</string>
   <string name="restore_confirm_action">Replace</string>
+  <string name="skills_title">Skills (local terminology)</string>
+  <string name="skills_explain">Import a skills pack (JSON or ZIP) with your own terms, synonyms and column names. Packs stay on this phone, start inactive, and never make numbers approximate.</string>
+  <string name="skills_import">Import a skills pack</string>
+  <string name="skills_none">No skills pack yet.</string>
+  <string name="skills_active">Active</string>
+  <string name="skills_inactive">Inactive</string>
+  <string name="skills_test">Test</string>
+  <string name="skills_edit">Edit</string>
+  <string name="skills_export">Export</string>
+  <string name="skills_save">Save</string>
+  <string name="skills_report">Skills report</string>
+  <string name="skills_delete_title">Delete this pack?</string>
+  <string name="skills_delete_message">A copy is kept in the history. Your data is not touched.</string>
+  <string name="skills_imported">Pack %1$s (%2$s) imported. Test it, then activate it.</string>
 </resources>

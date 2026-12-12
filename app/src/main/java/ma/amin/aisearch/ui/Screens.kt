@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -666,7 +667,8 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { MemorySection(vm, state) }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-    item { BackupSection(vm, state) }
+    item { SkillsSection(vm, state) }
+  item { BackupSection(vm, state) }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { Text(stringResource(R.string.duplicates_title), style = MaterialTheme.typography.titleMedium) }
     item {
@@ -820,6 +822,69 @@ private fun BackupSection(vm: AppViewModel, state: UiState) {
       text = { Text(stringResource(R.string.restore_confirm_message)) },
       confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.restore(uri); pending = null }) { Text(stringResource(R.string.restore_confirm_action)) } },
       dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+  }
+}
+
+@Composable
+private fun SkillsSection(vm: AppViewModel, state: UiState) {
+  var deleting by remember { mutableStateOf<String?>(null) }
+  var exporting by remember { mutableStateOf<String?>(null) }
+  val importer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) vm.skillImport(uri)
+  }
+  val saver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val id = exporting
+    exporting = null
+    if (uri != null && id != null) vm.skillExport(id, uri)
+  }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(R.string.skills_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.skills_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "application/zip", "application/octet-stream", "text/plain")) }) { Text(stringResource(R.string.skills_import)) }
+    if (state.skills.isEmpty()) Text(stringResource(R.string.skills_none), style = MaterialTheme.typography.bodySmall)
+    for (p in state.skills) {
+      Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text("${p.name}  ·  ${p.version}", fontWeight = FontWeight.Bold)
+          if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodySmall)
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Switch(checked = p.active, onCheckedChange = { vm.skillSetActive(p.id, it) })
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (p.active) R.string.skills_active else R.string.skills_inactive))
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { vm.skillTest(p.id) }) { Text(stringResource(R.string.skills_test)) }
+            TextButton(onClick = { vm.skillEdit(p.id) }) { Text(stringResource(R.string.skills_edit)) }
+            TextButton(onClick = { exporting = p.id; saver.launch(p.id + ".skills.json") }) { Text(stringResource(R.string.skills_export)) }
+            TextButton(onClick = { deleting = p.id }) { Text(stringResource(R.string.delete)) }
+          }
+        }
+      }
+    }
+  }
+  state.skillReport?.let { report ->
+    AlertDialog(
+      onDismissRequest = { vm.dismissSkillReport() }, title = { Text(stringResource(R.string.skills_report)) },
+      text = { Text(report, style = MaterialTheme.typography.bodySmall) },
+      confirmButton = { TextButton(onClick = { vm.dismissSkillReport() }) { Text(stringResource(R.string.close)) } },
+    )
+  }
+  state.skillEdit?.let { (id, text) ->
+    var draft by remember(id) { mutableStateOf(text) }
+    AlertDialog(
+      onDismissRequest = { vm.skillEdit(null) }, title = { Text(stringResource(R.string.skills_edit)) },
+      text = { androidx.compose.material3.OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth().then(Modifier.height(320.dp)), textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) },
+      confirmButton = { TextButton(onClick = { vm.skillSave(draft) }) { Text(stringResource(R.string.skills_save)) } },
+      dismissButton = { TextButton(onClick = { vm.skillEdit(null) }) { Text(stringResource(R.string.cancel)) } },
+    )
+  }
+  deleting?.let { id ->
+    AlertDialog(
+      onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.skills_delete_title)) },
+      text = { Text(stringResource(R.string.skills_delete_message)) },
+      confirmButton = { TextButton(onClick = { vm.skillDelete(id); deleting = null }) { Text(stringResource(R.string.delete)) } },
+      dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
     )
   }
 }
