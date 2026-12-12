@@ -253,6 +253,21 @@ private fun AnswerView(vm: AppViewModel, state: UiState, entry: ChatEntry, answe
         Text(stringResource(R.string.dups_summary, answer.result.totalGroups, answer.result.totalRows), style = MaterialTheme.typography.labelLarge)
         for (g in answer.result.groups.take(20)) DuplicateGroupCard(g, state)
       }
+      is Answer.Nearby -> {
+        Text(stringResource(R.string.gps_summary, answer.results.size, answer.radiusMeters.toInt()), style = MaterialTheme.typography.labelLarge)
+        if (answer.results.isEmpty()) Text(stringResource(R.string.no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Text(stringResource(R.string.gps_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+        for (n in answer.results.take(10)) {
+          Text(
+            stringResource(
+              if (n.closeness == ma.amin.aisearch.core.data.Gps.Closeness.PROBABLE) R.string.gps_probable else R.string.gps_nearby,
+              n.meters.toInt(),
+            ),
+            fontWeight = FontWeight.Bold,
+          )
+          RecordCard(n.record, q.show, columns, onClick = { vm.showDetail(n.record) })
+        }
+      }
       is Answer.Records -> {
         Text(
           if (q.limit != null) stringResource(R.string.showing_n, answer.page.rows.size)

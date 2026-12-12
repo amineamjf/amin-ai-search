@@ -133,4 +133,8 @@
   <string name="error_empty">الملف فارغ.</string>
   <string name="error_unreadable">تعذّر فتح الملف.</string>
   <string name="error_xls">ملفات .xls القديمة غير مدعومة. احفظ الملف بصيغة .xlsx وأعد المحاولة.</string>
+  <string name="gps_summary">%1$d نتيجة ضمن %2$d م</string>
+  <string name="gps_note">دقة GPS والمباني المشتركة تؤثر: مسافة قصيرة تعني تطابقًا محتملًا وليست إثباتًا.</string>
+  <string name="gps_probable">≈ %1$d م — تطابق محتمل</string>
+  <string name="gps_nearby">≈ %1$d م — غالبًا جار</string>
 </resources>

@@ -133,4 +133,8 @@
   <string name="error_empty">The file is empty.</string>
   <string name="error_unreadable">The file could not be opened.</string>
   <string name="error_xls">Old .xls files are not supported. Save the file as .xlsx and try again.</string>
+  <string name="gps_summary">%1$d records within %2$d m</string>
+  <string name="gps_note">GPS accuracy and shared premises vary: a short distance is a probable match, not proof.</string>
+  <string name="gps_probable">≈ %1$d m — probable match</string>
+  <string name="gps_nearby">≈ %1$d m — likely a neighbour</string>
 </resources>

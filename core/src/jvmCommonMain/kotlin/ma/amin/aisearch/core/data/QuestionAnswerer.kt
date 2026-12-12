@@ -8,6 +8,8 @@ sealed class Answer {
   data class Records(override val question: ParsedQuestion, val page: RecordPage, val relaxed: Boolean = false) : Answer()
   data class Count(override val question: ParsedQuestion, val count: Int, val relaxed: Boolean = false) : Answer()
   data class Groups(override val question: ParsedQuestion, val report: GroupReport) : Answer()
+  /** Records near a GPS position, nearest first, each with its distance (see [Gps]). */
+  data class Nearby(override val question: ParsedQuestion, val center: Gps.Point, val radiusMeters: Double, val results: List<Gps.Nearby>) : Answer()
   data class Duplicates(override val question: ParsedQuestion, val result: DuplicateResult) : Answer()
   data class Aggregate(override val question: ParsedQuestion, val result: AggregateResult) : Answer()
 }
@@ -21,6 +23,9 @@ class QuestionAnswerer(private val engine: RecordQueryEngine) {
       val rows = Police.find(engine, q, importIds)
       val conds = listOf(Condition(ColumnRef.of(MeterField.METER), CondOp.CONTAINS, q.police))
       return Answer.Records(question.copy(conditions = conds, intent = Intent.LIST), RecordPage(rows, rows.size, 0))
+    }
+    Gps.parse(question.text)?.let { q ->
+      return Answer.Nearby(question.copy(conditions = emptyList(), intent = Intent.LIST), q.center, q.radiusMeters, Gps.nearest(engine, q, importIds))
     }
     val filter = RecordFilter(question.conditions, importIds)
     return when (question.intent) {
