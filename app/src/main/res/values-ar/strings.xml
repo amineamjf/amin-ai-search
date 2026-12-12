@@ -137,4 +137,6 @@
   <string name="gps_note">دقة GPS والمباني المشتركة تؤثر: مسافة قصيرة تعني تطابقًا محتملًا وليست إثباتًا.</string>
   <string name="gps_probable">≈ %1$d م — تطابق محتمل</string>
   <string name="gps_nearby">≈ %1$d م — غالبًا جار</string>
+  <string name="language_title">اللغة</string>
+  <string name="language_system">لغة النظام</string>
 </resources>

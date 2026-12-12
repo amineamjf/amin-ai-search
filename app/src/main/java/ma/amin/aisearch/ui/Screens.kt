@@ -596,6 +596,8 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
   var cmpField by remember { mutableStateOf(MeterField.METER) }
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     item { Text(stringResource(R.string.tab_tools), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+    item { LanguagePicker() }
+    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { Text(stringResource(R.string.duplicates_title), style = MaterialTheme.typography.titleMedium) }
     item {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -649,6 +651,37 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
       }
       items(c.onlyInFirstSamples.take(10)) { RecordCard(it, emptyList(), state.columns, { vm.showDetail(it) }, 4) }
       items(c.onlyInSecondSamples.take(10)) { RecordCard(it, emptyList(), state.columns, { vm.showDetail(it) }, 4) }
+    }
+  }
+}
+
+/** System default / Arabic / French / English. Saving the choice recreates the screen so every text and the layout direction follow it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguagePicker() {
+  val context = LocalContext.current
+  val current = remember { ma.amin.aisearch.AppLanguage.stored(context) }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      for (code in ma.amin.aisearch.AppLanguage.choices) {
+        val label = when (code) {
+          ma.amin.aisearch.AppLanguage.ARABIC -> stringResource(R.string.lang_name_ar)
+          ma.amin.aisearch.AppLanguage.FRENCH -> stringResource(R.string.lang_name_fr)
+          ma.amin.aisearch.AppLanguage.ENGLISH -> stringResource(R.string.lang_name_en)
+          else -> stringResource(R.string.language_system)
+        }
+        FilterChip(
+          selected = code == current,
+          onClick = {
+            if (code != current) {
+              ma.amin.aisearch.AppLanguage.save(context, code)
+              (context as? android.app.Activity)?.recreate()
+            }
+          },
+          label = { Text(label) },
+        )
+      }
     }
   }
 }

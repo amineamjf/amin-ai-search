@@ -137,4 +137,9 @@
   <string name="gps_note">GPS accuracy and shared premises vary: a short distance is a probable match, not proof.</string>
   <string name="gps_probable">≈ %1$d m — probable match</string>
   <string name="gps_nearby">≈ %1$d m — likely a neighbour</string>
+  <string name="language_title">Language</string>
+  <string name="language_system">System default</string>
+  <string name="lang_name_ar" translatable="false">العربية</string>
+  <string name="lang_name_fr" translatable="false">Français</string>
+  <string name="lang_name_en" translatable="false">English</string>
 </resources>

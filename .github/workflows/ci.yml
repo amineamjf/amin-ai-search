@@ -19,6 +19,8 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "platforms;android-36" || true
+      - name: Check string resources
+        run: python3 tools/check_strings.py
       - name: Core tests (JVM and Android host)
         run: ./gradlew :core:jvmTest --no-daemon --stacktrace
       - name: Build release APK

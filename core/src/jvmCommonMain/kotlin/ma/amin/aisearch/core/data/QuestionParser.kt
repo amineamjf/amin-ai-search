@@ -494,7 +494,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       MeterField.PHONE to listOf("هاتف", "رقم الهاتف", "تلفون", "تليفون", "جوال", "نمرة", "portable", "telephone", "tel", "gsm", "phone"),
       MeterField.ID_NUMBER to listOf("بطاقة", "البطاقة الوطنية", "رقم البطاقة", "cin", "carte"),
       MeterField.ADDRESS to listOf("عنوان", "adresse", "address", "زنقة", "شارع"),
-      MeterField.REGION to listOf("حي", "احياء", "منطقة", "مناطق", "مدينة", "قطاع", "جماعة", "secteur", "quartier", "zone", "ville", "region"),
+      MeterField.REGION to listOf("حي", "احياء", "منطقة", "مناطق", "مدينة", "قطاع", "جماعة", "secteur", "quartier", "commune", "communes", "zone", "ville", "region"),
       MeterField.METER_TYPE to listOf("نوع", "صنف", "type", "calibre", "عيار"),
     )
 

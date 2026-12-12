@@ -12,3 +12,8 @@ Started from the meter-database work done on a fork of Trawl (Apache License 2.0
 ## Build
 `./gradlew :core:jvmTest` runs the engine tests; `./gradlew :app:assembleRelease` builds the APK (debug-signed unless `-PaminKeystore=...` is given).
 The CI workflow does both and attaches the APK to the run.
+
+## Languages
+The interface is available in Arabic, French and English. Tools → Language chooses System default, Arabic, French or English; Arabic is right-to-left
+and always shows Latin digits (0-9), so meter, contract and phone numbers, dates and coordinates look the same in every language.
+`python3 tools/check_strings.py` checks that every language has the same strings and format placeholders.

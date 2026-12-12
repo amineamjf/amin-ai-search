@@ -27,6 +27,10 @@ class ImportService : Service() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   private var watcher: Job? = null
 
+  override fun attachBaseContext(newBase: android.content.Context) {
+    super.attachBaseContext(ma.amin.aisearch.AppLanguage.wrap(newBase))
+  }
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

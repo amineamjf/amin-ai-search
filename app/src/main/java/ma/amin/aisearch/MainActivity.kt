@@ -1,5 +1,6 @@
 package ma.amin.aisearch
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,10 @@ import ma.amin.aisearch.ui.theme.AminTheme
 
 class MainActivity : ComponentActivity() {
   private val vm: AppViewModel by viewModels()
+
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(AppLanguage.wrap(newBase))
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
