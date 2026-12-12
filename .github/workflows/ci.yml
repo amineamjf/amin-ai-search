@@ -57,6 +57,21 @@ jobs:
           name: ${{ steps.sign.outputs.signed == 'true' && 'amin-ai-search-apk' || 'amin-ai-search-apk-UNSTABLE-DEBUG-KEY' }}
           path: amin-ai-search.apk
           retention-days: 30
+      - name: Build isolated QA APK
+        env:
+          ORG_GRADLE_PROJECT_aminVersionCode: ${{ github.run_number }}
+        run: |
+          ./gradlew :app:assembleQa --no-daemon --stacktrace
+          APK_QA=$(ls app/build/outputs/apk/qa/*.apk | head -1)
+          BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
+          "$BT/aapt2" dump badging "$APK_QA" | grep -F "package: name='ma.amin.aisearch.test'"
+          "$BT/apksigner" verify --print-certs "$APK_QA"
+          cp "$APK_QA" amin-ai-search-qa.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amin-ai-search-qa-apk
+          path: amin-ai-search-qa.apk
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
