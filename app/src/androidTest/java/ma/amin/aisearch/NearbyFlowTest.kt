@@ -169,6 +169,10 @@ class NearbyFlowTest {
     waitFor("2.  " + text(R.string.gps_nearby, 17), 10_000)
     assert(!exists("CLIENT FAR"))
 
+    // The page really fills its place on screen, and its controls are inside it.
+    assert(js("window.innerHeight").toDouble() > 150)
+    assert(js("document.getElementById('bot').getBoundingClientRect().top").toDouble() > 40)
+
     // A real finger tap on the meter's dot, then the card's button opens the app's own record details.
     val point = JSONArray(js("amin.screenPoint('M17')"))
     val web = IntArray(2)

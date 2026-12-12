@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -51,6 +52,8 @@ fun MeterMap(vm: AppViewModel, state: UiState, nearby: NearbyState, modifier: Mo
     factory = { c ->
       WebView(c).also { web ->
         view[0] = web
+        // Without this the WebView wraps its content, and the page (which fills its parent) ends up with no height.
+        web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(Color.parseColor("#e8ecf1"))
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
