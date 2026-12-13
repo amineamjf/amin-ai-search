@@ -141,8 +141,8 @@ object BuiltinKnowledge {
   )
 
   val intentWords: List<IntentWords> = listOf(
-    IntentWords(Intent.COUNT, listOf("qdach", "9eddach", "قداش", "شحال", "ch7al", "chhal")),
-    IntentWords(Intent.GROUP_COUNT, listOf("7asab", "hasab", "فكل", "حسب", "par", "selon")),
+    IntentWords(Intent.COUNT, listOf("qdach", "قداش", "شحال", "chhal")),
+    IntentWords(Intent.GROUP_COUNT, listOf("hasab", "فكل", "حسب", "par", "selon")),
     IntentWords(Intent.DUPLICATES, listOf("mkarrar", "مكرر", "doublon", "en double", "duplicated")),
   )
 
