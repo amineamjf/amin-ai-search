@@ -74,4 +74,5 @@ configurations.matching { it.name.contains("HostTest") }.configureEach {
 }
 tasks.withType<Test>().configureEach {
   maxHeapSize = "4g"
+  testLogging { showStandardStreams = true }
 }
