@@ -9,8 +9,7 @@ import java.io.File
  * Two scores are reported for every request:
  *  - query part: what the current rule-based parser already understands (filters, shown columns, grouping, sorting);
  *  - export part: what the export feature must add (command words removed, "only these columns", sheets, totals, Maps link,
- *    follow-up on the previous request, matching an attached file, highlights). [understandExport] is the hook step 2 fills in;
- *    until then it returns null and the export part is 0 by definition.
+ *    follow-up on the previous request, matching an attached file, highlights). [[ExportInterpreter] (step 2 and 3).
  */
 object ExportRequestEval {
   /** Logical name -> header of the synthetic contract database (field mapping of the handoff). */
@@ -27,17 +26,45 @@ object ExportRequestEval {
     ColumnInfo(h, MeterText.key(h), MeterField.detect(h), if (h in NUMERIC) 1.0 else 0.0)
   }
 
-  /** What step 2 must produce for a request (after applying a follow-up to the previous one). */
-  class ExportUnderstanding(
-    val kind: String, val columns: List<String>, val only: Boolean, val intent: Intent?, val conditions: List<Cond>,
-    val sort: List<Pair<String, Boolean>>, val groupBy: String?, val duplicateColumn: String?, val splitSheetsBy: String?,
-    val summarySheet: Boolean, val totalRow: Boolean, val extraColumns: List<String>, val removeColumns: List<String>,
-    val highlightEmpty: String?, val key: String?, val notFoundLastRed: Boolean, val reason: Boolean,
-  )
-  class Cond(val col: String, val op: String, val value: String?)
+  /** The export part: what [ExportInterpreter] makes of the request (after applying a follow-up to the previous one). */
+  fun understandExport(question: String, previous: ExportSpec?): ExportSpec? = ExportInterpreter.understand(question, previous)
 
-  /** Step 2 replaces this body. Returns null while the export request is not understood. */
-  fun understandExport(question: String, previous: ExportUnderstanding?): ExportUnderstanding? = null
+  private fun names(l: List<*>?) = l.orEmpty().map { it as String }
+
+  /** True when every thing the item expects is in [s] (and nothing contradicts it). */
+  fun exportMatches(e: Map<*, *>, s: ExportSpec?): Boolean {
+    if (s == null) return false
+    if (s.kind != e["kind"]) return false
+    (e["intent"] as String?)?.let { if (s.intent?.name != it) return false }
+    (e["columns"] as List<*>?)?.let { if (s.columns.map { c -> c.key } != names(it)) return false }
+    (e["only"] as Boolean?)?.let { if (s.only != it) return false }
+    (e["conditions"] as List<*>?)?.let { list ->
+      if (list.size != s.conditions.size) return false
+      for (c in list) {
+        c as Map<*, *>
+        val ok = s.conditions.any { x ->
+          x.column.key == c["col"] && x.op == c["op"] && (c["value"] == null || MeterText.key(x.value ?: "") == MeterText.key(c["value"] as String))
+        }
+        if (!ok) return false
+      }
+    }
+    (e["sort"] as List<*>?)?.let { list ->
+      if (list.size != s.sort.size) return false
+      if (!list.indices.all { i -> val x = list[i] as Map<*, *>; s.sort[i].first.key == x["col"] && s.sort[i].second == (x["desc"] as Boolean) }) return false
+    }
+    (e["groupBy"] as String?)?.let { if (s.groupBy?.key != it) return false }
+    (e["duplicateColumn"] as String?)?.let { if (s.duplicateColumn?.key != it) return false }
+    (e["splitSheetsBy"] as String?)?.let { if (s.splitSheetsBy?.key != it) return false }
+    (e["summarySheet"] as Boolean?)?.let { if (s.summarySheet != it) return false }
+    (e["totalRow"] as Boolean?)?.let { if (s.totalRow != it) return false }
+    (e["extraColumns"] as List<*>?)?.let { if (s.extraColumns.map { c -> c.key } != names(it)) return false }
+    (e["removeColumns"] as List<*>?)?.let { if (s.removeColumns.map { c -> c.key }.toSet() != names(it).toSet()) return false }
+    (e["highlightEmpty"] as String?)?.let { if (s.highlightEmpty != it) return false }
+    (e["key"] as String?)?.let { if (s.key?.key != it) return false }
+    (e["notFoundLastRed"] as Boolean?)?.let { if (s.notFoundLastRed != it) return false }
+    (e["reason"] as Boolean?)?.let { if (s.reason != it) return false }
+    return true
+  }
 
   class Item(val id: String, val lang: String, val after: String?, val question: String, val expect: Map<*, *>)
 
@@ -65,7 +92,7 @@ object ExportRequestEval {
 
   class Verdict(
     val item: Item, val intentOk: Boolean, val showOk: Boolean, val groupOk: Boolean, val condOk: Boolean, val sortOk: Boolean,
-    val noJunk: Boolean, val exportOk: Boolean, val parsed: String,
+    val noJunk: Boolean, val exportOk: Boolean, val parsed: String, val understood: ExportSpec? = null,
   ) {
     val query get() = intentOk && showOk && groupOk && condOk && sortOk && noJunk
     val overall get() = query && exportOk
@@ -77,7 +104,7 @@ object ExportRequestEval {
     return "intent=${q.intent} show=${q.show.map(::r)} sort=${q.sort.map { r(it.column) + if (it.descending) "-" else "+" }} group=${q.groupBy?.let(::r)} dup=${q.duplicateColumn?.let(::r)} conds=[$conds]"
   }
 
-  fun judge(item: Item, q: ParsedQuestion, cols: List<ColumnInfo>, previous: ExportUnderstanding?): Verdict {
+  fun judge(item: Item, q: ParsedQuestion, cols: List<ColumnInfo>, previous: ExportSpec?): Verdict {
     val e = item.expect
     val kind = e["kind"] as String
     val expIntent = (e["intent"] as String?)?.let { Intent.valueOf(it) }
@@ -107,15 +134,21 @@ object ExportRequestEval {
       s as Map<*, *>
       q.sort.any { resolve(it.column, cols) == expectedSet(s["col"] as String) && it.descending == (s["desc"] as Boolean) }
     }
-    val exportOk = understandExport(item.question, previous) != null
-    return Verdict(item, intentOk, showOk, groupOk && dupOk, condOk, sortOk, noJunk, exportOk, describe(q, cols))
+    val spec = understandExport(item.question, previous)
+    val exportOk = exportMatches(e, spec)
+    return Verdict(item, intentOk, showOk, groupOk && dupOk, condOk, sortOk, noJunk, exportOk, describe(q, cols), spec)
   }
 
+  /** Each follow-up is understood on top of the request it follows (same language when there is one). */
   fun run(items: List<Item>, parse: (String, List<ColumnInfo>) -> ParsedQuestion): List<Verdict> {
     val cols = columns()
+    val standalone = HashMap<Pair<String, String>, ExportSpec?>()
     return items.map { it0 ->
       val q = runCatching { parse(it0.question, cols) }.getOrElse { ParsedQuestion(it0.question, Intent.LIST, emptyList(), unplaced = listOf("ERROR ${it.message}")) }
-      judge(it0, q, cols, null)
+      val previous = it0.after?.let { id -> standalone[id to it0.lang] ?: items.firstOrNull { x -> x.id == id && x.after == null }?.let { x -> understandExport(x.question, null) } }
+      val v = judge(it0, q, cols, previous)
+      if (it0.after == null) standalone[it0.id to it0.lang] = v.understood
+      v
     }
   }
 
@@ -130,7 +163,8 @@ object ExportRequestEval {
     appendLine("-- components: intent ${pct(vs.count { it.intentOk }, vs.size)}, shown columns ${pct(vs.count { it.showOk }, vs.size)}, group/dup ${pct(vs.count { it.groupOk }, vs.size)}, conditions ${pct(vs.count { it.condOk }, vs.size)}, sort ${pct(vs.count { it.sortOk }, vs.size)}, no invented condition ${pct(vs.count { it.noJunk }, vs.size)}")
     appendLine("-- per request (Q = query part ok, E = export part ok)")
     for (v in vs) {
-      appendLine("  %-3s %-6s %s%s%s  %s".format(v.item.id, v.item.lang, if (v.query) "Q" else "-", if (v.exportOk) "E" else "-", if (v.item.after != null) " (follow-up of ${v.item.after})" else "", v.parsed))
+      appendLine("  %-3s %-6s %s%s%s".format(v.item.id, v.item.lang, if (v.query) "Q" else "-", if (v.exportOk) "E" else "-", if (v.item.after != null) " (follow-up of ${v.item.after})" else ""))
+      if (!v.exportOk) appendLine("       understood: ${v.understood}")
     }
   }
 }

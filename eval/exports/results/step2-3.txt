@@ -1,0 +1,10 @@
+Export requests (ExportInterpreter), local compile of the same sources as CI, engine 312e6c7 + this change.
+
+requests.json (R1-R10, 23 phrasings; written before the feature, baseline 0/23):   export part 23/23
+heldout.json (11 new phrasings, first measured BEFORE any fix):                     6/11   <- the honest unseen number
+heldout.json after fixing its 5 gaps (compte/triee/"numero" read as a place/
+  follow-up with no cue word):                                                      11/11  (now a development set, not independent)
+Question benchmark (parser untouched): questions80 98.8% strict, heldout60 81.7% strict (unchanged).
+
+Known limits: places come from a short list (Sidi Kacem, Zirara, Zaggota, Selfat, Tekna) plus any capitalised Latin name after de/a/dans/ديال/في;
+Arabic spellings of other communes are not recognised yet. Matching an attached file (R7) is understood but not executed yet.

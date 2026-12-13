@@ -1,0 +1,13 @@
+[
+{"id":"H1","lang":"fr","question":"Sors-moi un Excel des clients de Zirara sans numéro de téléphone, avec le nom et l'adresse seulement.","expect":{"kind":"export","columns":["customer","address"],"only":true,"intent":"LIST","conditions":[{"col":"commune","op":"equals","value":"Zirara"},{"col":"phone","op":"empty"}]}},
+{"id":"H2","lang":"darija","question":"بغيت ملف فيه العقد والاسم والعنوان ديال زاكوطة غير.","expect":{"kind":"export","columns":["contract","customer","address"],"only":true,"intent":"LIST","conditions":[{"col":"commune","op":"equals","value":"Zaggota"}]}},
+{"id":"H3","lang":"fr","question":"Compte les compteurs par marque et exporte le résultat avec le total.","expect":{"kind":"export","intent":"GROUP_COUNT","groupBy":"brand","totalRow":true,"conditions":[]}},
+{"id":"H4","lang":"msa","after":"R1","question":"رتب لي الجدول حسب الاسم.","expect":{"kind":"export","columns":["customer","address","latitude","longitude"],"only":true,"sort":[{"col":"customer","desc":false}],"conditions":[{"col":"commune","op":"equals","value":"Sidi Kacem"},{"col":"phone","op":"empty"}]}},
+{"id":"H5","lang":"fr","after":"R2","question":"Même liste mais triée par commune.","expect":{"kind":"export","columns":["contract","meter"],"only":true,"sort":[{"col":"commune","desc":false}],"conditions":[{"col":"commune","op":"equals","value":"Zaggota"}]}},
+{"id":"H6","lang":"darija","question":"عطيني ملف Excel بورقة لكل بلدية فيها العقد والعداد.","expect":{"kind":"export","splitSheetsBy":"commune","summarySheet":true,"columns":["contract","meter"],"conditions":[]}},
+{"id":"H7","lang":"fr","question":"Les doublons de numéro de compteur dans un fichier excel.","expect":{"kind":"export","intent":"DUPLICATES","duplicateColumn":"meter","conditions":[]}},
+{"id":"H8","lang":"darija","question":"شحال من عداد عند كل ماركة وصدرهم فـ Excel.","expect":{"kind":"export","intent":"GROUP_COUNT","groupBy":"brand","conditions":[]}},
+{"id":"H9","lang":"fr","after":"R4","question":"Enlève la colonne DN.","expect":{"kind":"export","removeColumns":["dn"],"conditions":[{"col":"brand","op":"equals","value":"MARQUE1"},{"col":"dn","op":"equals","value":"15"}],"sort":[{"col":"tour","desc":false}]}},
+{"id":"H10","lang":"fr","question":"Liste des clients de Sidi Kacem avec l'adresse et le téléphone.","expect":{"kind":"export","columns":["address","phone"],"only":false,"conditions":[{"col":"commune","op":"equals","value":"Sidi Kacem"}]}},
+{"id":"H11","lang":"darija","after":"R2","question":"لوّن الخانات الفارغة بالأصفر.","expect":{"kind":"export","columns":["contract","meter"],"only":true,"highlightEmpty":"FFF2CC","conditions":[{"col":"commune","op":"equals","value":"Zaggota"}]}}
+]
