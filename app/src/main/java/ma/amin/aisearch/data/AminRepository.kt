@@ -319,6 +319,9 @@ class AminRepository(private val context: Context) {
     }
   }
 
+  /** Final check of the restored database. Only an instrumented test replaces it, to prove the old database comes back when it fails. */
+  internal var restoredDatabaseCheck: (Db) -> Boolean = { it.text("PRAGMA quick_check") == "ok" }
+
   /**
    * Replaces the local database with a backup made by [backup]. The file is checked first (same schema, intact); the current
    * database is kept as `amin.db.before-restore` and put back if anything fails. Returns the number of imported files restored.
@@ -373,7 +376,7 @@ class AminRepository(private val context: Context) {
         }
 
         val restored = openDatabase()
-        if (restored.text("PRAGMA quick_check") != "ok") {
+        if (!restoredDatabaseCheck(restored)) {
           throw ImportRefused(ImportRefused.Reason.UNSUPPORTED)
         }
       } catch (failure: Throwable) {
