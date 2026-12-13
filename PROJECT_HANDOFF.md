@@ -87,6 +87,11 @@
 * Signing: still waiting for the owner to add the four secrets; the CI APK of this run is UNSTABLE-DEBUG-KEY. After adding them, "Re-run all jobs"
   on the latest run and check that the log digest equals `docs/signing-cert.sha256`.
 
+### Stage 7 — side-by-side preview APK (CI run 49110276559, number 53, green; NOT tested on a phone)
+* Commit `5552015`. When no fixed key exists, CI also builds `ma.amin.aisearch.preview` ("Amin AI Preview", artifact
+  `amin-ai-search-PREVIEW-side-by-side`): installs beside the app, starts with empty data, throw-away debug key (a newer preview needs the
+  old preview uninstalled, never the real app). The four signing secrets were still not set.
+
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 
