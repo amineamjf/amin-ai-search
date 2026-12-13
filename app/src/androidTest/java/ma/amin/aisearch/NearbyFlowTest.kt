@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -267,12 +268,12 @@ class NearbyFlowTest {
     compose.onAllNodes(hasText(text(R.string.share_image))).onLast().assertExists()
     androidx.test.espresso.Espresso.closeSoftKeyboard()
     picture("fullcard")
-    compose.onAllNodes(hasText(text(R.string.card_fields))).onLast().performClick()
+    compose.onAllNodes(hasText(text(R.string.card_fields))).onLast().performScrollTo().performClick()
     waitFor(text(R.string.select_all), 10_000)
     picture("fields")
     compose.onNodeWithText(text(R.string.cancel)).performClick()
 
-    compose.onAllNodes(hasText(text(R.string.export))).onLast().performClick()
+    compose.onAllNodes(hasText(text(R.string.export))).onLast().performScrollTo().performClick()
     compose.onNodeWithText(text(R.string.export_excel)).performClick()
     waitFor(text(R.string.export_columns), 10_000)
     picture("export")
