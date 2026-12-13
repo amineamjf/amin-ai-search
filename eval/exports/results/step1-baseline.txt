@@ -1,0 +1,34 @@
+=== EXPORT REQUESTS REPORT: current engine, no export feature (engine at feat/french-ui 8f6ccea + step 0) ===
+requests: 23 (R1-R10 in Darija, French and Arabic wording)
+query part  (current parser)     : 0/23 (0.0%)
+export part (feature of step 2) : 0/23 (0.0%)
+overall (both)                  : 0/23 (0.0%)
+-- components: intent 78.3%, shown columns 52.2%, group/dup 69.6%, conditions 39.1%, sort 82.6%, no invented condition 0.0%
+-- per request (Q = query part ok, E = export part ok)
+  R1  darija --  intent=LIST show=[Titulaire] sort=[] group=null dup=null conds=[any contains 'صدر'; any contains 'ملف Excel فيه'; No Tel 1 Cli+Portable empty ''; Agence+Commune+Code Secteur contains_any 'سيدي|سيدي|sidi'; Agence+Commune+Code Secteur contains_any 'قاسم|قاسم|kacem|kassem|qasim'; Titulaire empty ''; Adresse Liv contains 'والإحداثيات']
+  R1  fr     --  intent=LIST show=[Titulaire] sort=[] group=null dup=null conds=[any contains 'Exporte'; any contains 'Excel'; No Tel 1 Cli+Portable empty ''; Agence+Commune+Code Secteur contains_any 'sidi|sidi|سيدي'; Agence+Commune+Code Secteur contains_any 'kacem|kacem|kassem|qasim|قاسم'; Adresse Liv contains 'coordonnées']
+  R1  msa    --  intent=LIST show=[Titulaire] sort=[] group=null dup=null conds=[any contains 'صدّر ملف Excel'; No Tel 1 Cli+Portable empty ''; Agence+Commune+Code Secteur contains_any 'سيدي|سيدي|sidi'; Agence+Commune+Code Secteur contains_any 'قاسم|قاسم|kacem|kassem|qasim'; Adresse Liv contains 'والإحداثيات']
+  R2  darija --  intent=LIST show=[Sdm Actu, Num Cta Abt] sort=[] group=null dup=null conds=[any contains 'Zaggota']
+  R2  fr     --  intent=LIST show=[Sdm Actu] sort=[] group=null dup=null conds=[any contains 'Zaggota'; Num Cta Abt not_empty '']
+  R2  msa    --  intent=LIST show=[Sdm Actu] sort=[] group=null dup=null conds=[any contains 'Zaggota'; Num Cta Abt contains 'ورقم']
+  R3  fr     --  intent=GROUP_COUNT show=[] sort=[] group=Agence+Commune+Code Secteur dup=null conds=[any contains 'fichier excel'; any contains 'feuille'; Sdm Actu not_empty ''; any contains 'marque'; any contains 'feuille']
+  R3  darija --  intent=GROUP_COUNT show=[] sort=[] group=Sdm Actu dup=null conds=[any contains 'ملف Excel بورقة'; any contains 'ورقة'; any contains 'ماركة']
+  R4  darija --  intent=LIST show=[Sdm Actu] sort=[] group=null dup=null conds=[any contains 'ماركة'; any equals 'marque1'; any contains 'بقطر'; any equals '15'; any contains 'التورني'; any contains 'رابط Maps']
+  R4  fr     --  intent=LIST show=[Sdm Actu] sort=[Agence+Commune+Code Secteur+] group=null dup=null conds=[any contains 'marque'; any equals 'marque1'; any contains 'DN'; any equals '15'; any contains 'lien Maps']
+  R5  darija --  intent=COUNT show=[Sdm Actu] sort=[] group=null dup=null conds=[any contains 'بلدية صدّرها'; Agence+Commune+Code Secteur contains 'Excel']
+  R5  fr     --  intent=GROUP_COUNT show=[Sdm Actu] sort=[] group=Agence+Commune+Code Secteur dup=null conds=[any contains 'Exporte'; any contains 'Excel']
+  R5  msa    --  intent=GROUP_COUNT show=[Sdm Actu] sort=[] group=Agence+Commune+Code Secteur dup=null conds=[any contains 'صدّر النتيجة'; any contains 'Excel']
+  R6  darija --  intent=DUPLICATES show=[] sort=[] group=null dup=Titulaire conds=[any contains 'لقا ليا'; Sdm Actu contains 'مرتين وصدرهم']
+  R6  fr     --  intent=DUPLICATES show=[Titulaire] sort=[] group=null dup=Titulaire conds=[Sdm Actu contains 'deux fois'; any contains 'exporte']
+  R7  darija --  intent=GROUP_COUNT show=[Sdm Actu] sort=[] group=Num Cta Abt dup=null conds=[any contains 'الملف فيه'; any contains 'واحد'; Titulaire contains 'والبلدية'; any contains 'لقيتوش خليه فآخر الملف بالأحمر وقول ليا علاش']
+  R7  fr     --  intent=LIST show=[Num Cta Abt, Titulaire] sort=[] group=null dup=null conds=[any contains 'fichier'; Sdm Actu contains 'chacun'; Agence+Commune+Code Secteur contains 'Mets'; any contains 'rouge'; any contains 'ne'; any contains 'pas'; any contains 'raison']
+  R8  darija -- (follow-up of R1)  intent=LIST show=[] sort=[] group=null dup=null conds=[any not_contains 'زيرارة']
+  R8  fr     -- (follow-up of R1)  intent=LIST show=[] sort=[] group=null dup=null conds=[any contains 'Maintenant'; any contains_any 'zirara|zirara|زراره']
+  R9  darija -- (follow-up of R1)  intent=LIST show=[] sort=[] group=null dup=null conds=[any contains 'زيد ليا'; Adresse Liv contains 'والتورني']
+  R9  fr     -- (follow-up of R2)  intent=LIST show=[Titulaire, Agence+Commune+Code Secteur] sort=[] group=null dup=null conds=[any contains 'Ajoute']
+  R10 darija -- (follow-up of R4)  intent=DUPLICATES show=[] sort=[] group=null dup=Sdm Actu conds=[any contains 'ولكن'; any not_contains 'الإحداثيات وكل'; any contains 'حطو بالأصفر']
+  R10 fr     -- (follow-up of R4)  intent=DUPLICATES show=[] sort=[] group=null dup=Titulaire conds=[any contains 'mais'; any not_contains 'coordonnées'; any contains 'jaune']
+
+-- understanding benchmark at the same commit (local compile, same sources as CI):
+questions80 (dev)      strict 158/160 = 98.8%  functional 160/160 = 100.0%
+heldout60 (held-out)   strict  98/120 = 81.7%  functional 104/120 =  86.7%
