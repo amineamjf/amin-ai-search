@@ -77,6 +77,16 @@
 * Known gaps: a name after "de/ديال/of" is searched on any column, not on the customer column (functional, not strict); places after "f/dans/in" likewise; no sentence-level negation beyond "sans/bla/ما عندهم".
 * Local fast loop (no Gradle): the Kotlin compiler jar inside /opt/gradle-*/lib can compile the parser files with a stub Db; used to iterate, CI remains the authority.
 
+### Stage 6 — customer name and district from prepositions (DONE; CI run 49108928479 green, NOT tested on a phone)
+* Commit `1ac839d`. "de/of/ديال X" after phone/address/contract/ID → customer column; "f/fi/dans/in/في/à X" → district column.
+  The column is `inferred`: if it finds no record, the words are searched in every column (`QuestionAnswerer`). If it finds some records,
+  rows that mention the place only elsewhere (for example only in the address) are not listed.
+* questions80: strict 76.3% → 98.8%, functional 100%. heldout60: strict 56.7% → 81.7%, functional 85.0% → 86.7% (see the independence note in
+  `eval/understanding/README.md`). Reports: `eval/understanding/results/stage6-*.txt`. No question regressed.
+* Left: questions80 #64 ("triphasé Sidi Kacem", no preposition).
+* Signing: still waiting for the owner to add the four secrets; the CI APK of this run is UNSTABLE-DEBUG-KEY. After adding them, "Re-run all jobs"
+  on the latest run and check that the log digest equals `docs/signing-cert.sha256`.
+
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 
