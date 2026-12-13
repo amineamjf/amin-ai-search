@@ -122,7 +122,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       lastConditionColumn = c.column
     }
 
-    fun textCondition(column: ColumnRef, phrase: String) {
+    fun textCondition(column: ColumnRef, phrase: String, inferred: Boolean = false) {
       val op = when (pendingOp) {
         Kw.STARTS -> CondOp.STARTS_WITH
         Kw.ENDS -> CondOp.ENDS_WITH
@@ -130,7 +130,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
         else -> CondOp.CONTAINS
       }
       val finalOp = if (negate) (if (op == CondOp.EQUALS) CondOp.NOT_EQUALS else CondOp.NOT_CONTAINS) else op
-      addCondition(Condition(column, finalOp, phrase))
+      addCondition(Condition(column, finalOp, phrase, inferred = inferred))
       pendingOp = null
       negate = false
     }
@@ -288,7 +288,19 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
           val phrase = words.joinToString(" ")
           val col = currentColumn
           val orColumn = lastConditionColumn
+          // "f Hay Salam" is a place; "le téléphone de Karim" is a customer.
+          val place = placeColumn(folded, original, t.start)
+          val owner = if (intent == Intent.LIST) ownerColumn(folded, toks, i) else null
           when {
+            place != null && !orNext && context != Kw.NOT && (col == null || col.ref.field != MeterField.ADDRESS) ->
+              textCondition(place, phrase, inferred = true)
+            owner != null && !orNext && context != Kw.NOT -> {
+              if (col != null && !columnHasValue) {
+                if (col.ref !in show) show += col.ref
+                columnHasValue = true
+              }
+              textCondition(owner, phrase, inferred = true)
+            }
             orNext && orColumn != null && (col == null || columnHasValue) -> textCondition(orColumn, phrase)
             col != null && !columnHasValue && !col.numeric -> {
               textCondition(col.ref, phrase)
@@ -338,6 +350,21 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       groupBy = groupBy, aggregate = aggregate, aggregateColumn = aggregateColumn, duplicateColumn = duplicateColumn,
       unplaced = unplaced,
     )
+  }
+
+  /** The region column, when the words at [start] follow "in" ("في", "f", "dans", "in", "à"). */
+  private fun placeColumn(folded: List<String>, original: List<String>, start: Int): ColumnRef? {
+    if (start == 0 || (folded[start - 1] !in PLACE_PREPOSITIONS && original[start - 1].lowercase() != "à")) return null
+    return columns.firstOrNull { it.field == MeterField.REGION }?.ref
+  }
+
+  /** The customer column, when the words at [i] follow "of" after something that belongs to a person ("téléphone de ..."). */
+  private fun ownerColumn(folded: List<String>, toks: List<Tok>, i: Int): ColumnRef? {
+    val start = toks[i].start
+    if (start == 0 || folded[start - 1] !in OWNER_PREPOSITIONS) return null
+    val before = toks.subList(0, i).lastOrNull { it !is Tok.Stop && it.start != start - 1 }
+    if (before !is Tok.Column || before.ref.field !in PERSONAL_FIELDS) return null
+    return columns.firstOrNull { it.field == MeterField.CUSTOMER }?.ref
   }
 
   private fun isNextToDuplicateKeyword(toks: List<Tok>, i: Int): Boolean {
@@ -530,6 +557,10 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       if (token.length >= 3 && (token[0] == 'و' || token[0] == 'ف')) token.substring(1) else token
 
     private fun k(s: String) = MeterText.key(s)
+
+    private val PLACE_PREPOSITIONS = setOf("في", "ف", "f", "fi", "fil", "fel", "dans", "in").map { k(it) }.toSet()
+    private val OWNER_PREPOSITIONS = setOf("de", "of", "ديال", "dyal", "dial", "diyal").map { k(it) }.toSet()
+    private val PERSONAL_FIELDS = setOf(MeterField.PHONE, MeterField.ADDRESS, MeterField.CONTRACT, MeterField.ID_NUMBER)
 
     private val GENERIC_HEADER_WORDS = setOf("رقم", "n", "no", "num", "numero", "code", "de", "du", "la", "le", "des", "nom", "اسم", "id")
       .map { stem(k(it)) }.toSet()

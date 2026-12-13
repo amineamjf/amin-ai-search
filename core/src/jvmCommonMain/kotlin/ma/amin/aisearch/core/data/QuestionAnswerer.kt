@@ -68,6 +68,11 @@ class QuestionAnswerer(private val engine: RecordQueryEngine, private val memory
         memoryKey, verdicts(near.map { it.record }, picks(memoryKey)),
       )
     }
+    // A column guessed from "de X" / "f X" never hides a record: when it finds nothing, the words are searched everywhere.
+    if (question.conditions.any { it.inferred } && engine.count(RecordFilter(question.conditions, importIds)) == 0) {
+      val anywhere = question.conditions.map { if (it.inferred) it.copy(column = ColumnRef.ANY, inferred = false) else it }
+      return answer(question.copy(conditions = anywhere), importIds, pageSize)
+    }
     val filter = RecordFilter(question.conditions, importIds)
     return when (question.intent) {
       Intent.COUNT -> {

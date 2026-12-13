@@ -40,8 +40,8 @@ class UnderstandingEvalTest {
 
   @Test fun developmentSet() {
     val r = measure("questions80")
-    assertTrue("strict ${share(r, false)}", share(r, false) >= 0.70)
-    assertTrue("functional ${share(r, true)}", share(r, true) >= 0.95)
+    assertTrue("strict ${share(r, false)}", share(r, false) >= 0.95)
+    assertTrue("functional ${share(r, true)}", share(r, true) >= 1.0)
   }
 
   /** Questions the vocabulary was never tuned on. */

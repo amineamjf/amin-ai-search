@@ -396,10 +396,10 @@ class SkillSet(val packs: List<SkillPack>) {
       val out = tokens.map { t ->
         val group = if (t.any { it.isDigit() }) null else groups.firstOrNull { x -> t in x }
         if (group == null) {
-          Condition(c.column, CondOp.CONTAINS, t)
+          c.copy(op = CondOp.CONTAINS, value = t)
         } else {
           changed = true
-          Condition(c.column, CondOp.CONTAINS_ANY, t, values = (listOf(t) + group.filter { it != t }))
+          c.copy(op = CondOp.CONTAINS_ANY, value = t, values = (listOf(t) + group.filter { it != t }))
         }
       }
       if (changed) out else listOf(c)

@@ -41,6 +41,8 @@ data class Condition(
   val value: String = "",
   val value2: String = "",
   val values: List<String> = emptyList(),
+  /** The column was guessed from a preposition ("de X", "f X"), not named: when nothing matches, any column is searched. */
+  val inferred: Boolean = false,
 )
 
 data class SortSpec(val column: ColumnRef, val descending: Boolean = false)
