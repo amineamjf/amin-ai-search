@@ -140,13 +140,6 @@ fun describe(c: Condition, columns: List<ColumnInfo>): String {
 private fun matches(cell: ma.amin.aisearch.core.data.MeterRowCell, ref: ColumnRef) =
   if (ref.field != null) cell.field == ref.field else MeterText.key(cell.columnName) == ref.nameKey
 
-/** A position from the record's own latitude and longitude cells, if both are usable. */
-private fun MeterRowRecord.position(): Pair<Double, Double>? {
-  val lat = valueOf(MeterField.LATITUDE)?.trim()?.replace(',', '.')?.toDoubleOrNull() ?: return null
-  val lon = valueOf(MeterField.LONGITUDE)?.trim()?.replace(',', '.')?.toDoubleOrNull() ?: return null
-  return if (lat in -90.0..90.0 && lon in -180.0..180.0 && (lat != 0.0 || lon != 0.0)) lat to lon else null
-}
-
 @Composable
 private fun CardAction(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
   TextButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
@@ -189,7 +182,9 @@ fun RecordCard(
     val head = listOf(MeterField.METER, MeterField.CONTRACT, MeterField.CUSTOMER)
       .firstNotNullOfOrNull { f -> filled.firstOrNull { it.field == f } } ?: filled.firstOrNull()
     top = listOfNotNull(head?.let { it.columnName to it.value })
+    // The customer and the address come first among the rest, whatever the file's column order.
     val others = filled.filter { it.columnIndex != head?.columnIndex }
+      .sortedBy { if (it.field == MeterField.CUSTOMER) 0 else if (it.field == MeterField.ADDRESS) 1 else 2 }
     val chosen = setup.fields.mapNotNull { ref -> others.firstOrNull { matches(it, ref) } }.distinctBy { it.columnIndex }
     val shown = if (chosen.isNotEmpty()) chosen else others.take(maxOther)
     rows = shown.map { it.columnName to it.value }
@@ -224,9 +219,9 @@ fun RecordCard(
           val head = top.firstOrNull() ?: ("" to "")
           shareCardImage(context, CardContent(head.first, head.second, top.drop(1) + rows, source), rtl)
         }
-        record.position()?.let { (lat, lon) ->
+        ma.amin.aisearch.core.data.Gps.position(record)?.let { at ->
           val noApp = stringResource(R.string.nearby_no_maps_app)
-          CardAction(R.string.card_maps, Icons.Rounded.Place) { context.openMapsApp(lat, lon, noApp) }
+          CardAction(R.string.card_maps, Icons.Rounded.Place) { context.openMapsApp(at.lat, at.lon, noApp) }
         }
         record.valueOf(MeterField.PHONE)?.trim()?.takeIf { p -> p.count { it.isDigit() } >= 8 }?.let { phone ->
           // Opens the dialer with the number; the person presses call. No permission needed.

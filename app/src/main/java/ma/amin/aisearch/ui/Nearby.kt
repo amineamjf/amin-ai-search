@@ -47,9 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import ma.amin.aisearch.R
-import ma.amin.aisearch.core.data.ColumnRef
 import ma.amin.aisearch.core.data.Gps
-import ma.amin.aisearch.core.data.MeterField
 
 private fun Context.granted(permission: String) =
   ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -183,16 +181,8 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
               val label = if (n.closeness == Gps.Closeness.PROBABLE) R.string.gps_probable else R.string.gps_nearby
               Text("${index + 1}.  " + stringResource(label, n.meters.toInt()), fontWeight = FontWeight.Bold)
-              RecordCard(
-                n.record, listOf(ColumnRef.of(MeterField.CUSTOMER), ColumnRef.of(MeterField.METER)), state.columns,
-                onClick = { vm.showDetail(n.record) }, maxOther = 2,
-              )
-              Gps.position(n.record)?.let { p ->
-                val missing = stringResource(R.string.nearby_no_maps_app)
-                TextButton(onClick = { context.openMapsApp(p.lat, p.lon, missing) }) {
-                  Text(stringResource(R.string.nearby_open_maps))
-                }
-              }
+              // The card's own Maps button opens this meter in the phone's map app.
+              RecordCard(n.record, emptyList(), state.columns, onClick = { vm.showDetail(n.record) }, maxOther = 2)
             }
           }
         }
