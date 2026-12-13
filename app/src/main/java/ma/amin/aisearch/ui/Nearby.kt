@@ -1,6 +1,18 @@
 package ma.amin.aisearch.ui
 
 import android.Manifest
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -86,103 +98,128 @@ fun MapButton(vm: AppViewModel) {
   }
 }
 
-/** The map with, after "nearby meters", the position, the radius and the list of the closest ones under it. */
+/**
+ * The map on the whole screen. Over it: the back button, what needs saying, and one bottom panel with the radius and the
+ * list of the closest meters, which opens on demand.
+ */
 @Composable
 fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
   val context = LocalContext.current
   val locate = rememberLocate(vm)
-  BackHandler { vm.closeNearby() }
+  var listOpen by remember { mutableStateOf(false) }
+  var panelHeight by remember { mutableIntStateOf(0) }
+  val density = LocalDensity.current.density
+  BackHandler { if (listOpen) listOpen = false else vm.closeNearby() }
   val browsing = nearby.phase == NearbyPhase.BROWSE
   val ready = nearby.fix != null && nearby.searched && nearby.phase == NearbyPhase.READY
   Surface(Modifier.fillMaxSize()) {
-    Column {
-      Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box {
+      MeterMap(vm, state, nearby, Modifier.fillMaxSize(), bottomPad = (panelHeight / density).toInt())
+
+      Surface(Modifier.align(AbsoluteAlignment.TopLeft).padding(8.dp), shape = CircleShape, shadowElevation = 4.dp) {
         IconButton(onClick = { vm.closeNearby() }) {
           Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.nearby_back))
         }
-        Text(
-          stringResource(if (browsing) R.string.map_title else R.string.nearby_title), Modifier.weight(1f),
-          style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-        )
-        if (browsing) {
-          TextButton(onClick = locate) { Text(stringResource(R.string.nearby_button)) }
-        } else if (!nearby.refining) {
-          TextButton(onClick = locate) { Text(stringResource(R.string.nearby_retry)) }
-        }
       }
-      Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val problem = when (nearby.phase) {
-          NearbyPhase.DENIED -> R.string.nearby_denied
-          NearbyPhase.LOCATION_OFF -> R.string.nearby_off
-          NearbyPhase.NO_FIX -> R.string.nearby_no_fix
-          NearbyPhase.FAILED -> R.string.nearby_failed
-          else -> null
-        }
-        if (problem != null) Text(stringResource(problem), color = MaterialTheme.colorScheme.error)
-        if (nearby.phase == NearbyPhase.DENIED || nearby.coarseOnly) {
-          OutlinedButton(onClick = {
-            context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-          }) { Text(stringResource(R.string.nearby_app_settings)) }
-        }
-        if (nearby.phase == NearbyPhase.LOCATION_OFF) {
-          Button(onClick = { context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) {
-            Text(stringResource(R.string.nearby_location_settings))
-          }
-        }
-        if (nearby.refining) {
-          Text(
-            stringResource(if (nearby.fix == null) R.string.nearby_locating else R.string.nearby_refining),
-            style = MaterialTheme.typography.bodySmall,
-          )
-          LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        if (nearby.coarseOnly && nearby.phase != NearbyPhase.DENIED) {
-          Text(stringResource(R.string.nearby_coarse), color = MaterialTheme.colorScheme.error)
-        }
-        if (!browsing && nearby.phase != NearbyPhase.DENIED) {
-          Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (meters in listOf(50, 100, 300, 1000, 5000)) {
-              FilterChip(
-                selected = nearby.radius == meters, onClick = { vm.setNearbyRadius(meters) },
-                label = { Text(stringResource(R.string.nearby_radius, meters)) },
+
+      val problem = when (nearby.phase) {
+        NearbyPhase.DENIED -> R.string.nearby_denied
+        NearbyPhase.LOCATION_OFF -> R.string.nearby_off
+        NearbyPhase.NO_FIX -> R.string.nearby_no_fix
+        NearbyPhase.FAILED -> R.string.nearby_failed
+        else -> null
+      }
+      if (problem != null || nearby.refining || nearby.coarseOnly) {
+        Card(Modifier.align(Alignment.TopCenter).padding(start = 12.dp, end = 12.dp, top = 68.dp)) {
+          Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (problem != null) Text(stringResource(problem), color = MaterialTheme.colorScheme.error)
+            if (nearby.phase == NearbyPhase.DENIED || nearby.coarseOnly) {
+              OutlinedButton(onClick = {
+                context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+              }) { Text(stringResource(R.string.nearby_app_settings)) }
+            }
+            if (nearby.phase == NearbyPhase.LOCATION_OFF) {
+              Button(onClick = { context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) {
+                Text(stringResource(R.string.nearby_location_settings))
+              }
+            }
+            if (nearby.refining) {
+              Text(
+                stringResource(if (nearby.fix == null) R.string.nearby_locating else R.string.nearby_refining),
+                style = MaterialTheme.typography.bodySmall,
               )
+              LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (nearby.coarseOnly && nearby.phase != NearbyPhase.DENIED) {
+              Text(stringResource(R.string.nearby_coarse), color = MaterialTheme.colorScheme.error)
             }
           }
         }
-        if (ready) {
-          val summary = when {
-            nearby.withCoordinates == 0 -> stringResource(R.string.nearby_no_coordinates)
-            nearby.total == 0 -> stringResource(R.string.nearby_none, nearby.radius)
-            else -> stringResource(R.string.nearby_showing, nearby.results.size, nearby.total, nearby.radius)
-          }
-          Text(summary, style = MaterialTheme.typography.labelLarge)
-          nearby.fix?.let {
-            Text(stringResource(R.string.nearby_accuracy, it.accuracyMeters), style = MaterialTheme.typography.bodySmall)
-          }
-        } else if (browsing) {
-          state.mapMeters?.let {
-            Text(
-              stringResource(if (it.count == 0) R.string.nearby_no_coordinates else R.string.map_count, it.count),
-              style = MaterialTheme.typography.labelLarge,
-            )
+      }
+
+      if (!listOpen) {
+        Surface(
+          Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { panelHeight = it.height },
+          shadowElevation = 8.dp,
+        ) {
+          Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            val summary = when {
+              ready && nearby.withCoordinates == 0 -> stringResource(R.string.nearby_no_coordinates)
+              ready && nearby.total == 0 -> stringResource(R.string.nearby_none, nearby.radius)
+              ready -> stringResource(R.string.nearby_showing, nearby.results.size, nearby.total, nearby.radius)
+              browsing -> state.mapMeters?.let {
+                stringResource(if (it.count == 0) R.string.nearby_no_coordinates else R.string.map_count, it.count)
+              }
+              else -> null
+            }
+            if (summary != null) Text(summary, style = MaterialTheme.typography.labelLarge)
+            if (ready) {
+              nearby.fix?.let { Text(stringResource(R.string.nearby_accuracy, it.accuracyMeters), style = MaterialTheme.typography.bodySmall) }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+              if (ready && nearby.results.isNotEmpty()) {
+                Button(onClick = { listOpen = true }, modifier = Modifier.testTag("list_button")) {
+                  Text(stringResource(R.string.map_list, nearby.results.size))
+                }
+              }
+              if (browsing) {
+                Button(onClick = locate) { Text(stringResource(R.string.nearby_button)) }
+              } else if (!nearby.refining) {
+                TextButton(onClick = locate) { Text(stringResource(R.string.nearby_retry)) }
+              }
+              if (!browsing && nearby.phase != NearbyPhase.DENIED) {
+                for (meters in listOf(50, 100, 300, 1000, 5000)) {
+                  FilterChip(
+                    selected = nearby.radius == meters, onClick = { vm.setNearbyRadius(meters) },
+                    label = { Text(stringResource(R.string.nearby_radius, meters)) },
+                  )
+                }
+              }
+            }
           }
         }
-      }
-      MeterMap(vm, state, nearby, Modifier.fillMaxWidth().weight(2.2f).padding(top = 6.dp))
-      if (ready && nearby.results.isNotEmpty()) {
-        LazyColumn(
-          Modifier.weight(1f).testTag("nearby_list"),
-          contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          item {
-            Text(stringResource(R.string.gps_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-          }
-          itemsIndexed(nearby.results, key = { _, n -> n.record.rowId }) { index, n ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              val label = if (n.closeness == Gps.Closeness.PROBABLE) R.string.gps_probable else R.string.gps_nearby
-              Text("${index + 1}.  " + stringResource(label, n.meters.toInt()), fontWeight = FontWeight.Bold)
-              // The card's own Maps button opens this meter in the phone's map app.
-              RecordCard(n.record, emptyList(), state.columns, onClick = { vm.showDetail(n.record) }, maxOther = 2)
+      } else if (ready) {
+        Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.75f), shadowElevation = 12.dp) {
+          Column {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+              Text(stringResource(R.string.nearby_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+              TextButton(onClick = { listOpen = false }, modifier = Modifier.testTag("list_close")) { Text(stringResource(R.string.close)) }
+            }
+            LazyColumn(
+              Modifier.fillMaxSize().testTag("nearby_list"),
+              contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              item {
+                Text(stringResource(R.string.gps_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+              }
+              itemsIndexed(nearby.results, key = { _, n -> n.record.rowId }) { index, n ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  val label = if (n.closeness == Gps.Closeness.PROBABLE) R.string.gps_probable else R.string.gps_nearby
+                  Text("${index + 1}.  " + stringResource(label, n.meters.toInt()), fontWeight = FontWeight.Bold)
+                  // The card's own Maps button opens this meter in the phone's map app.
+                  RecordCard(n.record, emptyList(), state.columns, onClick = { vm.showDetail(n.record) }, maxOther = 2)
+                }
+              }
             }
           }
         }

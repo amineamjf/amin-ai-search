@@ -114,7 +114,8 @@ fun AminRoot(vm: AppViewModel) {
   Scaffold(
     snackbarHost = { SnackbarHost(snackbar) },
     bottomBar = {
-      NavigationBar {
+      // The map takes the whole screen.
+      if (state.nearby == null) NavigationBar {
         for ((tab, label, icon) in listOf(
           Triple(Tab.ASK, R.string.tab_ask, Icons.AutoMirrored.Rounded.Send),
           Triple(Tab.DATA, R.string.tab_data, Icons.Rounded.ViewList),

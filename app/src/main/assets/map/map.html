@@ -11,23 +11,27 @@ html,body{margin:0;height:100%;background:#1b1f27;font-family:system-ui,sans-ser
 .pan button,.pan input{font:600 13px system-ui;border:1px solid #cbd5e1;border-radius:16px;padding:7px 12px;background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(0,0,0,.3);margin:0}
 .pan button.on{background:#0f4c9c;color:#fff;border-color:#0f4c9c}
 .pan span{background:#fff;color:#0f172a;border-radius:16px;padding:7px 12px;font:600 12px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-#top{left:10px;right:10px;top:10px}
+#top{left:64px;right:64px;top:10px}
+:root{--pad:0px}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{bottom:var(--pad)}
+#lay{position:absolute;z-index:6;right:10px;top:8px;width:44px;height:44px;border-radius:22px;border:0;background:#fff;color:#0f172a;font-size:20px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 #top input{flex:1;min-width:0;border-radius:18px}
-#bot{left:8px;bottom:52px;right:52px;flex-wrap:nowrap;overflow-x:auto;padding:2px}
-#bot>*{flex:0 0 auto;white-space:nowrap}
-#res{position:absolute;z-index:6;left:10px;right:10px;top:48px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;max-height:45%;overflow:auto}
+#bot{right:10px;top:60px;flex-direction:column;align-items:flex-end;display:none}
+#bot.open{display:flex}
+#bot>*{white-space:nowrap}
+#res{position:absolute;z-index:6;left:10px;right:10px;top:60px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;max-height:45%;overflow:auto}
 #res div,.row{padding:9px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a}
-#card{position:absolute;z-index:7;left:10px;right:10px;bottom:100px;max-height:55%;overflow:auto;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;font-size:13px;color:#0f172a}
+#card{position:absolute;z-index:7;left:10px;right:10px;bottom:calc(var(--pad) + 36px);max-height:50%;overflow:auto;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;font-size:13px;color:#0f172a}
 #card h3{margin:0 0 4px;font-size:15px}
 #card button,#ask button{margin:8px 8px 0 0;font:600 13px system-ui;border:0;border-radius:14px;padding:8px 14px;background:#0f4c9c;color:#fff}
 #card button.g,#ask button.g{background:#e2e8f0;color:#0f172a}
 #ask{position:absolute;z-index:9;left:14px;right:14px;top:56px;background:#fff;color:#0f172a;border-radius:14px;padding:14px;box-shadow:0 3px 14px rgba(0,0,0,.45);display:none;font-size:13px;line-height:1.5}
-#msg,#prog{position:absolute;z-index:8;left:10px;right:10px;bottom:144px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 12px;text-align:center;font-size:13px;display:none}
+#msg,#prog{position:absolute;z-index:8;left:10px;right:10px;bottom:calc(var(--pad) + 60px);background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 12px;text-align:center;font-size:13px;display:none}
 </style></head><body>
 <div id="map"></div>
 <div class="pan" id="top"><input id="q" autocomplete="off"></div>
 <div id="res"></div>
-<div class="pan" id="bot"></div>
+<button id="lay">☰</button><div class="pan" id="bot"></div>
 <div id="card"></div><div id="ask"></div><div id="msg"></div><div id="prog"></div>
 <script src="maplibre-gl.js"></script>
 <script>
@@ -84,6 +88,9 @@ function addLayers(){
  map.addLayer({id:'msel',type:'circle',source:'m',filter:['==',['get','id'],SEL],paint:{'circle-color':'rgba(0,0,0,0)','circle-radius':['interpolate',['linear'],['zoom'],12,10,16,15,19,20],'circle-stroke-width':3,'circle-stroke-color':'#0ea5e9'}});
 }
 map.on('style.load',addLayers);
+// The map's own buttons stay folded behind one button, so the map is what fills the screen.
+$('#lay').onclick=()=>$('#bot').classList.toggle('open');
+map.on('click',()=>$('#bot').classList.remove('open'));
 map.on('error',e=>{if(errors.length<12)errors.push(String(e&&e.error&&e.error.message||e))});
 
 // Names on the map are Arabic or Latin (French) only, never the local name with its other scripts.
@@ -211,6 +218,7 @@ $('#q').addEventListener('input',e=>{
 let fitted='';
 function update(){
  ST=JSON.parse(Amin.state());
+ document.documentElement.style.setProperty('--pad',(ST.pad||0)+'px');
  let fresh=false;
  if(ST.version!==version){version=ST.version;M=JSON.parse(Amin.meters());fresh=true;const s=map.getSource('m');if(s)s.setData(fc())}
  const a=map.getSource('area');if(a)a.setData(area());

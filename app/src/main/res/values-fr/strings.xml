@@ -256,4 +256,5 @@
   <string name="skills_paste">Coller le pack</string>
   <string name="skills_prompt_copied">Consigne copiée (titres des colonnes seulement). Collez-la dans Claude ou ChatGPT.</string>
   <string name="skills_paste_empty">Copiez d’abord la réponse de Claude ou ChatGPT.</string>
+  <string name="map_list">Liste (%1$d)</string>
 </resources>

@@ -29,7 +29,7 @@ import java.io.ByteArrayInputStream
  */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-fun MeterMap(vm: AppViewModel, state: UiState, nearby: NearbyState, modifier: Modifier = Modifier) {
+fun MeterMap(vm: AppViewModel, state: UiState, nearby: NearbyState, modifier: Modifier = Modifier, bottomPad: Int = 0) {
   val context = LocalContext.current
   val noMapsApp = stringResource(R.string.nearby_no_maps_app)
   val strings = mapStrings()
@@ -40,6 +40,8 @@ fun MeterMap(vm: AppViewModel, state: UiState, nearby: NearbyState, modifier: Mo
   val position = nearby.fix?.point
   bridge.state = JSONObject().apply {
     put("version", state.mapVersion)
+    // Height of the app's panel over the bottom of the page, so nothing of the map hides under it.
+    put("pad", bottomPad)
     if (position != null) {
       put("me", JSONObject().put("lat", position.lat).put("lon", position.lon))
       put("radius", nearby.radius)

@@ -170,15 +170,23 @@ class NearbyFlowTest {
     waitForMap("real streets and both meters") { it.getString("style") == "plan" && it.getInt("roads") > 0 && it.getInt("meters") >= 1 }
     Thread.sleep(3000)
     picture("streets")
+    compose.onNodeWithTag("list_button").performClick()
     scrollTo("CLIENT ZERO")
     waitFor("1.  " + text(R.string.gps_probable, 0), 10_000)
     scrollTo("CLIENT SEVENTEEN")
     waitFor("2.  " + text(R.string.gps_nearby, 17), 10_000)
     assert(!exists("CLIENT FAR"))
+    picture("list")
+    compose.onNodeWithTag("list_close").performClick()
+    compose.waitForIdle()
+    Thread.sleep(1000)
 
     // The page really fills its place on screen, and its controls are inside it.
-    assert(js("window.innerHeight").toDouble() > 150)
-    assert(js("document.getElementById('bot').getBoundingClientRect().top").toDouble() > 40)
+    assert(js("window.innerHeight").toDouble() > 500) { "the map does not fill the screen: ${js("window.innerHeight")}" }
+    assert(js("document.getElementById('lay').getBoundingClientRect().width").toDouble() > 30)
+    js("document.getElementById('lay').click()")
+    picture("layers")
+    js("document.getElementById('lay').click()")
 
     // A real finger tap on the meter's dot, then the card's button opens the app's own record details.
     val point = JSONArray(js("amin.screenPoint('M17')"))

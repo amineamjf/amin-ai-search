@@ -256,4 +256,5 @@
   <string name="skills_paste">لصق الحزمة</string>
   <string name="skills_prompt_copied">نُسخت التعليمات (أسماء الأعمدة فقط). ألصقها في Claude أو ChatGPT.</string>
   <string name="skills_paste_empty">انسخ جواب Claude أو ChatGPT أولا.</string>
+  <string name="map_list">القائمة (%1$d)</string>
 </resources>

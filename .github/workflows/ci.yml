@@ -53,6 +53,10 @@ jobs:
           BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|minSdkVersion|targetSdkVersion|application-label:|native-code"
           "$BT/apksigner" verify --print-certs "$APK"
+          # With the signing secrets present, the certificate must be the one fixed key, or updates would stop installing.
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            "$BT/apksigner" verify --print-certs "$APK" | grep -qi "SHA-256 digest: $(cat docs/signing-cert.sha256)"
+          fi
           unzip -l "$APK" | grep -q "assets/map/maplibre-gl.js"
           cp "$APK" amin-ai-search.apk
       - uses: actions/upload-artifact@v4

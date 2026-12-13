@@ -259,4 +259,5 @@
   <string name="skills_paste">Paste the pack</string>
   <string name="skills_prompt_copied">Instructions copied (column titles only). Paste them into Claude or ChatGPT.</string>
   <string name="skills_paste_empty">Copy the answer from Claude or ChatGPT first.</string>
+  <string name="map_list">List (%1$d)</string>
 </resources>
