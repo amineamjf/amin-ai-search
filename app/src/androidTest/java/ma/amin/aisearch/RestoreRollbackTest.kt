@@ -52,7 +52,7 @@ class RestoreRollbackTest {
     repo.import(csv("extra.csv", "200001,Synthetic Three")) { }
     val backup = Uri.fromFile(File(dir, "backup.db"))
     repo.backup(backup)
-    repo.deleteImport(repo.imports().last().id)
+    repo.deleteImport(repo.imports().first { it.sourceName == "extra.csv" }.id)
     val afterDelete = repo.imports().map { it.sourceName to it.rowCount }
     assertEquals(before, afterDelete)
 
