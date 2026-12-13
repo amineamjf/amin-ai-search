@@ -60,17 +60,17 @@
 * Observed, not fixed (pre-existing): the header line "N records" counts the header row (3 data rows show as 4).
 * The owner asked: do not ask him to uninstall or replace the installed APK; no signing change or data migration until backup/restore is verified on his phone.
 
-## Next (not started)
-* The sketch is a functional first step, NOT the final map. Required objectives remain: professional map design, offline maps (user-imported MBTiles, GeoJSON boundaries), reuse from Meter Proof / Smart Remplacement, possible 3D.
-* A clear message for short Google Maps links (approved wording not yet confirmed).
-* Offered to the owner: a side-by-side test APK (different applicationId) so he can try on his phone without touching the installed app. Waiting for his answer.
+### Stage 4 — Map ported from Meter Proof, cards, export, one-field answers (DONE; CI emulator only, NOT a real phone)
+* Verified commit `2730760`, CI run 49071732084 (number 47): build and emulator jobs succeeded, `NearbyFlowTest` 5/5.
+* Map: MapLibre page from meter-proof `feature/map3d` (`assets/map/map.html`, `ui/MeterMap.kt`, `data/MapTiles.kt`); streets (OpenFreeMap), satellite (Esri, viewed tiles only), 3D, clusters, search, area download. A downloaded area draws streets with the network off (tested). Tiles only after the person allows it; no record data is sent. Map names are Arabic or Latin only.
+* Cards (`ui/Components.kt`, `CardImage.kt`, `CardSetup.kt`): meter number on top; copy, share text, share image, maps, call (when a phone exists); chosen fields and order. A question for one field shows only that field.
+* Export: columns chosen and ordered by the person; styled XLSX.
+* Training: Tools -> copy instructions for Claude/ChatGPT (column titles only), paste the returned pack, or import a file. The owner does NOT want a pack review screen.
+* NOT tested: real phone, Arabic/French layout, the Android share sheet, opening the XLSX in Excel, the call button, the two paste/copy training buttons, large real files.
+* Open: card buttons wrap to two lines on a narrow screen; an updated version of an already active pack activates without a separate confirmation.
 
-## Stages 4–7 (from the original plan)
-1. GPS/nearby remaining: results on a map, pick a point on the map; optional lat/lon swap detection and bearing.
-2. Offline maps: Compose Canvas tile view reading user-imported MBTiles (SQLite, already available) via SAF; GeoJSON boundary import + point-in-polygon for commune/quartier. Inspiration: meter-proof `MapRenderer.kt`.
-3. NL search: more Darija/French vocabulary; add tests proving digit tokens are never approximated (NameMatch).
-4. Field manager / configurable result cards / multiple databases compare UI (engine `compare` exists).
-5. Integration, regression, release prep. Update this file after each stage.
+## Next
+* General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 
 ## Open user actions
 * Create the 4 signing secrets (docs/SIGNING.md); first fixed-key APK needs Tools → Backup, uninstall, install, Restore.
