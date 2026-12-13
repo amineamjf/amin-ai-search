@@ -64,6 +64,27 @@ jobs:
           name: ${{ steps.sign.outputs.signed == 'true' && 'amin-ai-search-apk' || 'amin-ai-search-apk-UNSTABLE-DEBUG-KEY' }}
           path: amin-ai-search.apk
           retention-days: 30
+      # Without the fixed key the APK above cannot update an installed app. This copy installs beside it and leaves its data alone.
+      - name: Build the side-by-side preview APK
+        if: steps.sign.outputs.signed != 'true'
+        env:
+          ORG_GRADLE_PROJECT_aminVersionCode: ${{ github.run_number }}
+          ORG_GRADLE_PROJECT_aminPreview: "true"
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label:"
+          "$BT/aapt2" dump badging "$APK" | grep -q "^package: name='ma.amin.aisearch.preview'"
+          "$BT/apksigner" verify --print-certs "$APK"
+          unzip -l "$APK" | grep -q "assets/map/maplibre-gl.js"
+          cp "$APK" amin-ai-search-preview.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed != 'true'
+        with:
+          name: amin-ai-search-PREVIEW-side-by-side
+          path: amin-ai-search-preview.apk
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:

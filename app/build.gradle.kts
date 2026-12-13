@@ -8,6 +8,8 @@ plugins {
 val aminKeystore = providers.gradleProperty("aminKeystore").orNull
 // The builder (CI) raises this on every build: Android refuses an update whose versionCode is not higher than the installed one.
 val aminVersionCode = providers.gradleProperty("aminVersionCode").orNull?.toIntOrNull() ?: 1
+// -PaminPreview=true: a copy with its own package name and label, installed beside the app, never over it or its data.
+val aminPreview = providers.gradleProperty("aminPreview").orNull == "true"
 
 android {
   namespace = "ma.amin.aisearch"
@@ -19,6 +21,8 @@ android {
     targetSdk = 36
     versionCode = aminVersionCode
     versionName = "0.1.0"
+    if (aminPreview) applicationIdSuffix = ".preview"
+    manifestPlaceholders["appLabel"] = if (aminPreview) "Amin AI Preview" else "@string/app_name"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
