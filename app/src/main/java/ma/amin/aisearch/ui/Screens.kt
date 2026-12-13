@@ -74,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -107,6 +108,9 @@ fun AminRoot(vm: AppViewModel) {
       vm.consumeMessage()
     }
   }
+  var choosingFields by remember { mutableStateOf(false) }
+  var cardFields by remember { mutableStateOf(ColumnPrefs.load(context, ColumnPrefs.CARD)) }
+  androidx.compose.runtime.CompositionLocalProvider(LocalCardSetup provides CardSetup(cardFields) { choosingFields = true }) {
   Scaffold(
     snackbarHost = { SnackbarHost(snackbar) },
     bottomBar = {
@@ -137,6 +141,18 @@ fun AminRoot(vm: AppViewModel) {
     }
   }
   state.detail?.let { RecordDetailDialog(it) { vm.showDetail(null) } }
+  if (choosingFields) {
+    ColumnsDialog(
+      state.columns, cardFields.mapNotNull { r -> state.columns.firstOrNull { it.ref == r }?.ref },
+      stringResource(R.string.card_fields), stringResource(R.string.apply),
+      onDismiss = { choosingFields = false }, allowNone = true,
+    ) { chosen ->
+      cardFields = chosen
+      ColumnPrefs.save(context, ColumnPrefs.CARD, chosen)
+      choosingFields = false
+    }
+  }
+  }
 }
 
 // ---------------------------------------------------------------- Ask
@@ -454,7 +470,12 @@ fun DataScreen(vm: AppViewModel, state: UiState) {
       }
     }
   }
-  if (showColumns) ColumnsDialog(state, onDismiss = { showColumns = false }, onApply = { vm.setVisibleColumns(it); showColumns = false })
+  if (showColumns) {
+    ColumnsDialog(
+      state.columns, state.shownColumns.map { it.ref }, stringResource(R.string.choose_columns), stringResource(R.string.apply),
+      onDismiss = { showColumns = false },
+    ) { vm.setVisibleColumns(it); showColumns = false }
+  }
   if (showFilter) FilterDialog(state.columns, onDismiss = { showFilter = false }, onAdd = { vm.addCondition(it); showFilter = false })
 }
 
@@ -486,31 +507,48 @@ private fun TableView(vm: AppViewModel, state: UiState, list: androidx.compose.f
   }
 }
 
+/** Which columns, in which order: ticked ones first with arrows to move them, the others under them. */
 @Composable
-private fun ColumnsDialog(state: UiState, onDismiss: () -> Unit, onApply: (List<ColumnRef>) -> Unit) {
-  var order by remember { mutableStateOf(state.shownColumns.map { it.ref }) }
-  val hidden = state.columns.filter { it.ref !in order }
+internal fun ColumnsDialog(
+  columns: List<ColumnInfo>,
+  initial: List<ColumnRef>,
+  title: String,
+  apply: String,
+  onDismiss: () -> Unit,
+  extra: (@Composable () -> Unit)? = null,
+  allowNone: Boolean = false,
+  onApply: (List<ColumnRef>) -> Unit,
+) {
+  var order by remember { mutableStateOf(initial) }
+  val hidden = columns.filter { it.ref !in order }
   AlertDialog(
-    onDismissRequest = onDismiss, title = { Text(stringResource(R.string.choose_columns)) },
+    onDismissRequest = onDismiss, title = { Text(title) },
     text = {
-      LazyColumn {
-        itemsIndexed2(order) { i, ref ->
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = true, onCheckedChange = { order = order - ref })
-            Text(columnLabel(ref, state.columns), Modifier.weight(1f))
-            IconButton(onClick = { if (i > 0) order = order.toMutableList().also { it.add(i - 1, it.removeAt(i)) } }) { Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.move_up)) }
-            IconButton(onClick = { if (i < order.lastIndex) order = order.toMutableList().also { it.add(i + 1, it.removeAt(i)) } }) { Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.move_down)) }
-          }
+      Column {
+        Row {
+          TextButton(onClick = { order = order + hidden.map { it.ref } }) { Text(stringResource(R.string.select_all)) }
+          TextButton(onClick = { order = emptyList() }) { Text(stringResource(R.string.select_none)) }
         }
-        items(hidden) { c ->
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = false, onCheckedChange = { order = order + c.ref })
-            Text(c.name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        extra?.invoke()
+        LazyColumn(Modifier.testTag("column_list")) {
+          itemsIndexed2(order) { i, ref ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Checkbox(checked = true, onCheckedChange = { order = order - ref })
+              Text(columnLabel(ref, columns), Modifier.weight(1f))
+              IconButton(onClick = { if (i > 0) order = order.toMutableList().also { it.add(i - 1, it.removeAt(i)) } }) { Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.move_up)) }
+              IconButton(onClick = { if (i < order.lastIndex) order = order.toMutableList().also { it.add(i + 1, it.removeAt(i)) } }) { Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.move_down)) }
+            }
+          }
+          items(hidden) { c ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Checkbox(checked = false, onCheckedChange = { order = order + c.ref })
+              Text(c.name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
           }
         }
       }
     },
-    confirmButton = { TextButton(onClick = { onApply(order) }) { Text(stringResource(R.string.apply)) } },
+    confirmButton = { TextButton(onClick = { onApply(order) }, enabled = allowNone || order.isNotEmpty()) { Text(apply) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
   )
 }
@@ -842,6 +880,7 @@ private fun BackupSection(vm: AppViewModel, state: UiState) {
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SkillsSection(vm: AppViewModel, state: UiState) {
   var deleting by remember { mutableStateOf<String?>(null) }
@@ -857,7 +896,23 @@ private fun SkillsSection(vm: AppViewModel, state: UiState) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(stringResource(R.string.skills_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.skills_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "application/zip", "application/octet-stream", "text/plain")) }) { Text(stringResource(R.string.skills_import)) }
+    val context = LocalContext.current
+    val copiedPrompt = stringResource(R.string.skills_prompt_copied)
+    val nothing = stringResource(R.string.skills_paste_empty)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      OutlinedButton(onClick = {
+        // Column titles only: no record ever leaves through this text.
+        val prompt = ma.amin.aisearch.core.data.SkillPrompt.build(state.columns.map { it.name })
+        context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("training", prompt))
+        android.widget.Toast.makeText(context, copiedPrompt, android.widget.Toast.LENGTH_LONG).show()
+      }) { Text(stringResource(R.string.skills_copy_prompt)) }
+      OutlinedButton(onClick = {
+        val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+        val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else ""
+        if (text.contains('{')) vm.skillPaste(text) else android.widget.Toast.makeText(context, nothing, android.widget.Toast.LENGTH_LONG).show()
+      }) { Text(stringResource(R.string.skills_paste)) }
+      OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "application/zip", "application/octet-stream", "text/plain")) }) { Text(stringResource(R.string.skills_import)) }
+    }
     if (state.skills.isEmpty()) Text(stringResource(R.string.skills_none), style = MaterialTheme.typography.bodySmall)
     for (p in state.skills) {
       Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {

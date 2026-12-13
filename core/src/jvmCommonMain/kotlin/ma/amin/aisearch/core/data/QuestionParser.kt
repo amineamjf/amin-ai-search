@@ -404,6 +404,14 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       }
       i++
     }
+    // Darija "عطيني غير رقم العداد": after a request, "غير" means "only", not "not".
+    for (j in 1 until out.size) {
+      val t = out[j]
+      val before = out[j - 1]
+      if (t is Tok.Key && t.kw == Kw.NOT && folded[t.start] == MeterText.key("غير") && before is Tok.Key && before.kw == Kw.ASK) {
+        out[j] = Tok.Stop(t.start, t.end)
+      }
+    }
     return out
   }
 
@@ -552,6 +560,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       "يوجد", "توجد", "كاين", "كاينين", "ابحث", "بحث", "قلب", "عليه", "عليها", "منه", "منها", "the", "a", "an", "of", "for", "le", "la",
       "les", "des", "de", "du", "un", "une", "et", "and", "is", "are", "all", "tous", "toutes", "liste", "list", "records", "rows",
       "lignes", "nombre", "number", "ذات", "ذو",
+      "فقط", "بس", "seulement", "uniquement", "only", "just", "juste",
     ).map { stem(k(it)) }.toSet() + setOf("و")
   }
 }

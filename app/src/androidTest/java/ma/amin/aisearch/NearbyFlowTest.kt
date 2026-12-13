@@ -11,6 +11,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
+import ma.amin.aisearch.ui.renderCard
+import ma.amin.aisearch.ui.CardContent
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -240,5 +246,41 @@ class NearbyFlowTest {
       shell("svc wifi enable")
       shell("svc data enable")
     }
+  }
+
+  private fun ask(question: String) {
+    compose.onNode(hasSetTextAction()).performTextInput(question)
+    compose.onNodeWithContentDescription(text(R.string.send)).performClick()
+  }
+
+  /** One asked field alone, the full card with its buttons, the field and export choosers, and the card as a picture. */
+  @Test fun e_cardsShowWhatWasAskedAndExportAsksForColumns() {
+    compose.waitUntil(30_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+    ask("what is the compteur of SEVENTEEN")
+    waitFor(text(R.string.all_fields), 20_000)
+    waitFor("M17", 5_000)
+    device.pressBack()
+    picture("onefield")
+
+    ask("SEVENTEEN")
+    waitFor(text(R.string.card_fields), 20_000)
+    compose.onAllNodes(hasText(text(R.string.share_image))).onLast().assertExists()
+    device.pressBack()
+    picture("fullcard")
+    compose.onAllNodes(hasText(text(R.string.card_fields))).onLast().performClick()
+    waitFor(text(R.string.select_all), 10_000)
+    picture("fields")
+    compose.onNodeWithText(text(R.string.cancel)).performClick()
+
+    compose.onAllNodes(hasText(text(R.string.export))).onLast().performClick()
+    compose.onNodeWithText(text(R.string.export_excel)).performClick()
+    waitFor(text(R.string.export_columns), 10_000)
+    picture("export")
+    compose.onNodeWithText(text(R.string.cancel)).performClick()
+
+    // The picture that is shared, drawn with Arabic and Latin text.
+    val image = renderCard(CardContent("compteur", "M17", listOf("Nom client" to "CLIENT SEVENTEEN", "العنوان" to "حي السلام، زنقة 12"), "synthetic.csv"), false)
+    val bytes = ByteArrayOutputStream().also { Bitmap.createScaledBitmap(image, 360, image.height * 360 / image.width, true).compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+    Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(3000).forEach { Log.i("SHOT", "image $it") }
   }
 }

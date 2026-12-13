@@ -243,4 +243,17 @@
   <string name="map_center">تمركز</string>
   <string name="map_nohit">لا يوجد عداد له موقع بهذه المواصفات.</string>
   <string name="map_nolib">مكتبة الخريطة غير مضمنة في هذه النسخة.</string>
+  <string name="share_image">صورة</string>
+  <string name="card_maps">الخرائط</string>
+  <string name="card_call">اتصال</string>
+  <string name="all_fields">كل الحقول</string>
+  <string name="card_fields">حقول البطاقة</string>
+  <string name="select_all">تحديد الكل</string>
+  <string name="select_none">إلغاء التحديد</string>
+  <string name="export_columns">الأعمدة المصدَّرة</string>
+  <string name="export_source_columns">أعمدة الملف والورقة والصف</string>
+  <string name="skills_copy_prompt">نسخ تعليمات Claude / ChatGPT</string>
+  <string name="skills_paste">لصق الحزمة</string>
+  <string name="skills_prompt_copied">نُسخت التعليمات (أسماء الأعمدة فقط). ألصقها في Claude أو ChatGPT.</string>
+  <string name="skills_paste_empty">انسخ جواب Claude أو ChatGPT أولا.</string>
 </resources>

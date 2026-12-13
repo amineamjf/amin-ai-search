@@ -86,13 +86,20 @@ function addLayers(){
 map.on('style.load',addLayers);
 map.on('error',e=>{if(errors.length<12)errors.push(String(e&&e.error&&e.error.message||e))});
 
+// Names on the map are Arabic or Latin (French) only, never the local name with its other scripts.
+const NAME=T.lang==='ar'?['coalesce',['get','name:ar'],['get','name:latin']]:['coalesce',['get','name:fr'],['get','name:latin'],['get','name:ar']];
+function names(style){
+ for(const l of style.layers){const t=l.layout&&l.layout['text-field'];if(t&&JSON.stringify(t).includes('name'))l.layout['text-field']=NAME}
+ return style;
+}
+
 // Layers: the street style and the satellite pictures come from the cache, or from the internet when allowed.
 async function apply(){
  let style=BLANK,name='blank';
  try{
   if(mode==='sat'){const c=map.getCenter(),z=Math.min(Math.floor(map.getZoom()),18),x=Math.floor(wx(c.lng,z)),y=Math.floor(wy(c.lat,z));
    const r=await fetch(ESRI.replace('{z}',z).replace('{x}',x).replace('{y}',y));if(r.ok||Amin.online()){style=SAT;name='sat'}}
-  else{const r=await fetch(LIBERTY);if(r.ok){style=await r.json();name=mode}}
+  else{const r=await fetch(LIBERTY);if(r.ok){style=names(await r.json());name=mode}}
  }catch(e){}
  if(name===applied&&name!=='blank')return bot();
  applied=name;map.setStyle(style,{diff:false});

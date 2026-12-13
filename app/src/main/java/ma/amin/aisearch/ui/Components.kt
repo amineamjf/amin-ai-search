@@ -26,6 +26,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.GridOn
@@ -134,10 +137,30 @@ fun describe(c: Condition, columns: List<ColumnInfo>): String {
   }
 }
 
+private fun matches(cell: ma.amin.aisearch.core.data.MeterRowCell, ref: ColumnRef) =
+  if (ref.field != null) cell.field == ref.field else MeterText.key(cell.columnName) == ref.nameKey
+
+/** A position from the record's own latitude and longitude cells, if both are usable. */
+private fun MeterRowRecord.position(): Pair<Double, Double>? {
+  val lat = valueOf(MeterField.LATITUDE)?.trim()?.replace(',', '.')?.toDoubleOrNull() ?: return null
+  val lon = valueOf(MeterField.LONGITUDE)?.trim()?.replace(',', '.')?.toDoubleOrNull() ?: return null
+  return if (lat in -90.0..90.0 && lon in -180.0..180.0 && (lat != 0.0 || lon != 0.0)) lat to lon else null
+}
+
+@Composable
+private fun CardAction(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+  TextButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(4.dp))
+    Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+  }
+}
+
 /**
- * One record as a card: the asked-for columns first and highlighted, then the rest, and where it comes from (file, sheet,
- * row). [maxOther] limits the other columns shown (the detail dialog shows all).
+ * One record as a card. A question that asked for particular columns gets exactly those, large. Otherwise the meter number
+ * is on top, then the fields the person chose (or the first ones). The buttons copy, share and send what the card shows.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RecordCard(
   record: MeterRowRecord,
@@ -146,48 +169,102 @@ fun RecordCard(
   onClick: () -> Unit,
   maxOther: Int = 6,
 ) {
+  val context = LocalContext.current
+  val setup = LocalCardSetup.current
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val asked = highlight.filterNot { it.isAny }
+  val filled = record.cells.filter { it.value.isNotBlank() }
+
+  // What the card shows: the big block(s) on top, then the rows under them.
+  val top: List<Pair<String, String>>
+  val rows: List<Pair<String, String>>
+  var hidden = 0
+  if (asked.isNotEmpty()) {
+    top = asked.map { ref ->
+      val cell = filled.firstOrNull { matches(it, ref) }
+      (cell?.columnName ?: columnLabel(ref, columns)) to (cell?.value ?: "—")
+    }
+    rows = emptyList()
+  } else {
+    val head = listOf(MeterField.METER, MeterField.CONTRACT, MeterField.CUSTOMER)
+      .firstNotNullOfOrNull { f -> filled.firstOrNull { it.field == f } } ?: filled.firstOrNull()
+    top = listOfNotNull(head?.let { it.columnName to it.value })
+    val others = filled.filter { it.columnIndex != head?.columnIndex }
+    val chosen = setup.fields.mapNotNull { ref -> others.firstOrNull { matches(it, ref) } }.distinctBy { it.columnIndex }
+    val shown = if (chosen.isNotEmpty()) chosen else others.take(maxOther)
+    rows = shown.map { it.columnName to it.value }
+    hidden = others.size - shown.size
+  }
+  val source = stringResource(R.string.source_line, record.sourceName, record.sheetName, record.rowNumber)
+  // One asked value is copied alone, ready to paste.
+  val text = if (asked.size == 1) top.first().second else (top + rows).joinToString("\n") { "${it.first}: ${it.second}" }
+  val copied = stringResource(R.string.copied)
+
   Card(
     modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
   ) {
-    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      val shown = HashSet<Int>()
-      for (ref in highlight) {
-        val cell = record.cells.firstOrNull { c ->
-          c.value.isNotBlank() && (if (ref.field != null) c.field == ref.field else MeterText.key(c.columnName) == ref.nameKey)
-        } ?: continue
-        shown += cell.columnIndex
-        Column(
-          Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(10.dp)).padding(10.dp),
-        ) {
-          Text(cell.columnName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-          Text(
-            cell.value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
-          )
+    Column {
+      for ((label, value) in top) {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(horizontal = 14.dp, vertical = 8.dp)) {
+          Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+          Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
         }
       }
-      val others = record.cells.filter { it.columnIndex !in shown && it.value.isNotBlank() }
-      for (cell in others.take(maxOther)) {
-        Row(Modifier.fillMaxWidth()) {
-          Text(
-            cell.columnName, modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-          )
-          Text(cell.value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+      androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+        CardAction(R.string.copy, Icons.Rounded.ContentCopy) {
+          context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("record", text))
+          android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        CardAction(R.string.share, Icons.Rounded.Share) {
+          context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+        }
+        CardAction(R.string.share_image, Icons.Rounded.Image) {
+          val head = top.firstOrNull() ?: ("" to "")
+          shareCardImage(context, CardContent(head.first, head.second, top.drop(1) + rows, source), rtl)
+        }
+        record.position()?.let { (lat, lon) ->
+          val noApp = stringResource(R.string.nearby_no_maps_app)
+          CardAction(R.string.card_maps, Icons.Rounded.Place) { context.openMapsApp(lat, lon, noApp) }
+        }
+        record.valueOf(MeterField.PHONE)?.trim()?.takeIf { p -> p.count { it.isDigit() } >= 8 }?.let { phone ->
+          // Opens the dialer with the number; the person presses call. No permission needed.
+          CardAction(R.string.card_call, Icons.Rounded.Call) {
+            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", phone, null))) }
+          }
         }
       }
-      if (others.size > maxOther) {
-        Text(
-          stringResource(R.string.more_fields, others.size - maxOther), style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.primary,
-        )
+      Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((label, value) in rows) {
+          Row(Modifier.fillMaxWidth()) {
+            Text(
+              label, modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+          }
+        }
+        if (asked.isNotEmpty()) {
+          // A faint line to tell several answers apart.
+          val who = listOf(MeterField.METER, MeterField.CUSTOMER).filter { f -> asked.none { it.field == f } }
+            .mapNotNull { record.valueOf(it)?.takeIf { v -> v.isNotBlank() } }
+          if (who.isNotEmpty()) Text(who.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Text(
+            if (asked.isNotEmpty()) stringResource(R.string.all_fields) else if (hidden > 0) stringResource(R.string.more_fields, hidden) else "",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f),
+          )
+          if (asked.isEmpty()) {
+            Text(
+              stringResource(R.string.card_fields), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.clickable(onClick = setup.choose).padding(vertical = 6.dp, horizontal = 4.dp),
+            )
+          }
+        }
+        Text(source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
       }
-      Text(
-        stringResource(R.string.source_line, record.sourceName, record.sheetName, record.rowNumber),
-        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline,
-      )
     }
   }
 }
@@ -287,6 +364,8 @@ fun ExportButton(vm: AppViewModel, title: String, exporting: Boolean, request: (
   val generatedAt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()) }
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  // The format picked, waiting for the person to choose the columns. Null format value = print.
+  var choosing by remember { mutableStateOf<Pair<ExportFormat?, ExportRequest>?>(null) }
   val launchers = ExportFormat.entries.associateWith { format ->
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
       val p = pending
@@ -315,8 +394,7 @@ fun ExportButton(vm: AppViewModel, title: String, exporting: Boolean, request: (
           leadingIcon = { Icon(icon, contentDescription = null) },
           onClick = {
             open = false
-            pending = format to request()
-            launchers.getValue(format).launch("$safeTitle.${format.extension}")
+            choosing = format to request()
           },
         )
       }
@@ -325,13 +403,39 @@ fun ExportButton(vm: AppViewModel, title: String, exporting: Boolean, request: (
         leadingIcon = { Icon(Icons.Rounded.Print, contentDescription = null) },
         onClick = {
           open = false
-          val r = request()
-          scope.launch {
-            val file = File(context.cacheDir, "print.pdf")
-            runCatching { vm.exportToFile(file, r, labels, generatedAt) }.onSuccess { printPdf(context, file, safeTitle) }
-          }
+          choosing = null to request()
         },
       )
+    }
+  }
+  choosing?.let { (format, base) ->
+    val columns = vm.state.value.columns
+    val all = (base.columns + columns.map { it.ref }).distinct().mapNotNull { r -> columns.firstOrNull { it.ref == r }?.ref }
+    val saved = remember(choosing) { ColumnPrefs.load(context, ColumnPrefs.EXPORT).mapNotNull { r -> all.firstOrNull { it == r } } }
+    var source by remember(choosing) { mutableStateOf(base.includeSource) }
+    ColumnsDialog(
+      columns = columns, initial = saved.ifEmpty { all }, title = stringResource(R.string.export_columns),
+      apply = stringResource(R.string.export), onDismiss = { choosing = null },
+      extra = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          androidx.compose.material3.Checkbox(checked = source, onCheckedChange = { source = it })
+          Text(stringResource(R.string.export_source_columns))
+        }
+      },
+    ) { chosen ->
+      choosing = null
+      // All columns in their own order is the default and is not stored, so new columns of new files appear too.
+      ColumnPrefs.save(context, ColumnPrefs.EXPORT, if (chosen == all) emptyList() else chosen)
+      val r = base.copy(columns = chosen, includeSource = source)
+      if (format != null) {
+        pending = format to r
+        launchers.getValue(format).launch("$safeTitle.${format.extension}")
+      } else {
+        scope.launch {
+          val file = File(context.cacheDir, "print.pdf")
+          runCatching { vm.exportToFile(file, r, labels, generatedAt) }.onSuccess { printPdf(context, file, safeTitle) }
+        }
+      }
     }
   }
 }

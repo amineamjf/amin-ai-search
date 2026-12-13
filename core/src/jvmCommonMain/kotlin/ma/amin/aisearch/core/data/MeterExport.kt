@@ -108,31 +108,51 @@ object MeterExport {
         tables.indices.joinToString("") { """<Relationship Id="rId${it + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${it + 1}.xml"/>""" } +
         """<Relationship Id="rId${tables.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
     )
-    // Style 1: bold header. Style 2: text format "@", so Excel never turns 000123 into 123 when a cell is edited.
+    // Style 1: header (white bold on blue). Styles 2 and 3: text format "@", so Excel never turns 000123 into 123 when a cell
+    // is edited; 3 is the shaded one of every second row.
     entry(
       "xl/styles.xml",
       """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1" numFmtId="49" applyNumberFormat="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>""",
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F4C9C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1FB"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFB8C4D6"/></left><right style="thin"><color rgb="FFB8C4D6"/></right><top style="thin"><color rgb="FFB8C4D6"/></top><bottom style="thin"><color rgb="FFB8C4D6"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" numFmtId="49" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf borderId="1" applyBorder="1" numFmtId="49" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf fillId="3" borderId="1" applyFill="1" applyBorder="1" numFmtId="49" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>""",
     )
     for ((i, t) in tables.withIndex()) {
+      // Column widths come from the header and the first rows; the rest is still written one row at a time.
+      val rows = t.rows.iterator()
+      val first = ArrayList<List<String>>()
+      while (first.size < 200 && rows.hasNext()) first += rows.next()
+      val widths = t.header.indices.map { c ->
+        val longest = maxOf(t.header[c].length, first.maxOfOrNull { it.getOrNull(c)?.length ?: 0 } ?: 0)
+        (longest + 3).coerceIn(9, 48)
+      }
       zip.putNextEntry(ZipEntry("xl/worksheets/sheet${i + 1}.xml"))
       val w = OutputStreamWriter(zip, Charsets.UTF_8)
       w.write("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
       w.write("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""")
+      w.write("""<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>""")
       w.write("""<sheetViews><sheetView workbookViewId="0"${if (rtl) " rightToLeft=\"1\"" else ""}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>""")
+      if (widths.isNotEmpty()) {
+        w.write("<cols>")
+        for ((c, width) in widths.withIndex()) w.write("<col min=\"${c + 1}\" max=\"${c + 1}\" width=\"$width\" customWidth=\"1\"/>")
+        w.write("</cols>")
+      }
       w.write("<sheetData>")
-      for ((r, line) in (sequenceOf(t.header) + t.rows).withIndex()) {
+      val all = sequenceOf(t.header) + first.asSequence() + rows.asSequence()
+      for ((r, line) in all.withIndex()) {
         val rowNumber = r + 1
-        w.write("<row r=\"$rowNumber\">")
-        for ((c, v) in line.withIndex()) {
-          if (v.isEmpty()) continue
-          val style = if (r == 0) 1 else 2
-          w.write("<c r=\"${StructuredXlsxReader.columnName(c)}$rowNumber\" t=\"inlineStr\" s=\"$style\"><is><t xml:space=\"preserve\">${xml(v)}</t></is></c>")
+        w.write(if (r == 0) "<row r=\"1\" ht=\"24\" customHeight=\"1\">" else "<row r=\"$rowNumber\">")
+        val style = if (r == 0) 1 else if (r % 2 == 0) 3 else 2
+        for (c in 0 until maxOf(line.size, t.header.size)) {
+          val v = line.getOrNull(c).orEmpty()
+          val ref = StructuredXlsxReader.columnName(c) + rowNumber
+          // An empty cell keeps its border and shading, and holds no value.
+          if (v.isEmpty()) w.write("<c r=\"$ref\" s=\"$style\"/>")
+          else w.write("<c r=\"$ref\" t=\"inlineStr\" s=\"$style\"><is><t xml:space=\"preserve\">${xml(v)}</t></is></c>")
         }
         w.write("</row>")
       }
       w.write("</sheetData>")
       if (t.header.isNotEmpty()) w.write("<autoFilter ref=\"A1:${StructuredXlsxReader.columnName(t.header.size - 1)}${t.rowCount + 1}\"/>")
+      w.write("""<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>""")
       w.write("</worksheet>")
       w.flush()
       zip.closeEntry()

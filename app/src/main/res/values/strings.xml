@@ -246,4 +246,17 @@
   <string name="map_center">Center</string>
   <string name="map_nohit">No meter with a position matches.</string>
   <string name="map_nolib">The map library is missing from this build.</string>
+  <string name="share_image">Image</string>
+  <string name="card_maps">Maps</string>
+  <string name="card_call">Call</string>
+  <string name="all_fields">All fields</string>
+  <string name="card_fields">Card fields</string>
+  <string name="select_all">Select all</string>
+  <string name="select_none">Clear</string>
+  <string name="export_columns">Columns to export</string>
+  <string name="export_source_columns">File, sheet and row columns</string>
+  <string name="skills_copy_prompt">Copy instructions for Claude / ChatGPT</string>
+  <string name="skills_paste">Paste the pack</string>
+  <string name="skills_prompt_copied">Instructions copied (column titles only). Paste them into Claude or ChatGPT.</string>
+  <string name="skills_paste_empty">Copy the answer from Claude or ChatGPT first.</string>
 </resources>

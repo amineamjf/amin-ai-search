@@ -243,4 +243,17 @@
   <string name="map_center">Centrer</string>
   <string name="map_nohit">Aucun compteur localisé ne correspond.</string>
   <string name="map_nolib">La bibliothèque de carte manque dans cette version.</string>
+  <string name="share_image">Image</string>
+  <string name="card_maps">Carte</string>
+  <string name="card_call">Appeler</string>
+  <string name="all_fields">Tous les champs</string>
+  <string name="card_fields">Champs de la fiche</string>
+  <string name="select_all">Tout choisir</string>
+  <string name="select_none">Aucun</string>
+  <string name="export_columns">Colonnes à exporter</string>
+  <string name="export_source_columns">Colonnes fichier, feuille et ligne</string>
+  <string name="skills_copy_prompt">Copier la consigne pour Claude / ChatGPT</string>
+  <string name="skills_paste">Coller le pack</string>
+  <string name="skills_prompt_copied">Consigne copiée (titres des colonnes seulement). Collez-la dans Claude ou ChatGPT.</string>
+  <string name="skills_paste_empty">Copiez d’abord la réponse de Claude ou ChatGPT.</string>
 </resources>

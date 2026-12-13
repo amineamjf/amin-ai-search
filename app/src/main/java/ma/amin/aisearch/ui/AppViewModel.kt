@@ -479,6 +479,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
   private fun skillProblem(t: Throwable): String = if (t is SkillException) t.problems.joinToString("\n") { "• $it" } else (t.message ?: t.toString())
 
+  /** A pack pasted from Claude or ChatGPT: the same checks and the same inactive start as a file. */
+  fun skillPaste(text: String) {
+    val file = java.io.File(getApplication<Application>().cacheDir, "pasted.skills.json")
+    runCatching { file.writeText(ma.amin.aisearch.core.data.SkillPackCodec.extract(text)) }
+      .onSuccess { skillImport(Uri.fromFile(file)) }
+      .onFailure { message(R_ERROR_GENERIC, it) }
+  }
+
   fun skillImport(uri: Uri) {
     viewModelScope.launch {
       try {

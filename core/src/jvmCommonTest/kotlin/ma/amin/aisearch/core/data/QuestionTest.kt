@@ -152,4 +152,16 @@ class QuestionTest {
     ma.amin.aisearch.core.xlsx.CsvReader.read(f) { r -> rows += r.cells.map { it.value } }
     assertEquals(listOf(listOf("a", "b", "c"), listOf("x, y", "he said \"hi\"", "3"), listOf("multi\nline", "2")), rows)
   }
+
+  /** "Only the meter number", "only the name": the asked column, and nothing from the word "only" in the search. */
+  @Test fun askingForOneFieldOnlyShowsThatField() {
+    fun check(question: String, field: MeterField, contains: String) {
+      val q = parser.parse(question)
+      assertEquals(question, listOf(ColumnRef.of(field)), q.show)
+      assertTrue(question + " " + q.conditions, q.conditions.size == 1 && q.conditions[0].value.contains(contains))
+    }
+    check("اعطني رقم العداد فقط ديال سعاد المريني", MeterField.METER, "سعاد")
+    check("عطيني غير رقم العداد ديال سعاد المريني", MeterField.METER, "سعاد")
+    check("اعطني الاسم فقط للعداد 000127", MeterField.CUSTOMER, "000127")
+  }
 }
