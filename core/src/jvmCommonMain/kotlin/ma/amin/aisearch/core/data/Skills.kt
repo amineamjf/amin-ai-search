@@ -374,7 +374,9 @@ class SkillSet(val packs: List<SkillPack>) {
     var conditions = parsed.conditions
     for (r in hits) {
       val column = r.field?.let { ColumnRef.of(it) } ?: ColumnRef.named(r.columnName.orEmpty())
-      val c = Condition(column, r.op, r.value)
+      // "mono|single": any of several spellings of the same value (partial ops only; numeric identifiers cannot use them).
+      val alternatives = if (r.op == CondOp.CONTAINS && '|' in r.value) r.value.split('|').map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+      val c = if (alternatives.size > 1) Condition(column, CondOp.CONTAINS_ANY, alternatives.first(), values = alternatives) else Condition(column, r.op, r.value)
       if (c !in conditions) conditions = conditions + c
     }
     return widen(parsed.copy(text = text, conditions = conditions), hits)

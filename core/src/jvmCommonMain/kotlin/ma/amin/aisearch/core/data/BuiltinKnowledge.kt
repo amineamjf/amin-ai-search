@@ -1,0 +1,243 @@
+package ma.amin.aisearch.core.data
+/**
+ * The knowledge every installation starts with, so the person never has to teach the basics: synonyms (building and street words,
+ * Moroccan names and places across Latin and Arabic spelling), a multilingual glossary of meter and field-work terms, header names
+ * of common files, the usual words for meter types, and practical examples (which double as the pack's own tests).
+ *
+ * It is applied to every question next to the packs the person activates, never replaces them, and never touches numbers: no word
+ * here makes a meter, contract, phone or ID number approximate. Add more domains (leaks, faults, interventions, reports, professional
+ * letters) by extending the lists below or by importing a pack.
+ */
+object BuiltinKnowledge {
+  private fun g(term: String, definition: String, vararg equivalents: String) = GlossaryEntry(term, definition, equivalents.toList())
+  private fun ex(q: String, intent: Intent? = null, show: List<MeterField> = emptyList(), group: MeterField? = null, vararg c: ExpectedCondition) =
+    SkillExample(q, SkillExpectation(intent, group, show, c.toList()))
+  private fun cond(field: MeterField?, op: CondOp?, value: String?) = ExpectedCondition(field, op, value)
+
+  val synonyms: List<SynonymGroup> = listOf(
+    SynonymGroup(listOf("immeuble", "imm", "عمارة", "عمارات", "building")),
+    SynonymGroup(listOf("residence", "res", "إقامة", "اقامة")),
+    SynonymGroup(listOf("lotissement", "lot", "تجزئة")),
+    SynonymGroup(listOf("boulevard", "bd", "بولفار")),
+    SynonymGroup(listOf("avenue", "av", "شارع")),
+    SynonymGroup(listOf("rue", "زنقة", "street")),
+    SynonymGroup(listOf("sidi", "سيدي")),
+    SynonymGroup(listOf("moulay", "مولاي")),
+    SynonymGroup(listOf("ouled", "اولاد", "أولاد", "oulad")),
+    SynonymGroup(listOf("ben", "بن", "ibn")),
+    SynonymGroup(listOf("bou", "بو")),
+    SynonymGroup(listOf("ait", "آيت", "ايت")),
+    SynonymGroup(listOf("kacem", "kassem", "qasim", "قاسم")),
+    SynonymGroup(listOf("salam", "سلام", "السلام")),
+    SynonymGroup(listOf("nasr", "النصر", "نصر")),
+    SynonymGroup(listOf("amal", "الامل", "أمل")),
+    SynonymGroup(listOf("fath", "الفتح")),
+    SynonymGroup(listOf("mohamed", "mohammed", "muhammad", "mohamad", "محمد")),
+    SynonymGroup(listOf("ahmed", "ahmad", "احمد", "أحمد")),
+    SynonymGroup(listOf("youssef", "youssouf", "yousef", "yusuf", "يوسف")),
+    SynonymGroup(listOf("hassan", "hasan", "حسن")),
+    SynonymGroup(listOf("said", "saïd", "سعيد")),
+    SynonymGroup(listOf("omar", "oumar", "عمر")),
+    SynonymGroup(listOf("ali", "علي")),
+    SynonymGroup(listOf("karim", "كريم")),
+    SynonymGroup(listOf("rachid", "rashid", "رشيد")),
+    SynonymGroup(listOf("abdellah", "abdallah", "abdullah", "عبد الله", "عبدالله")),
+    SynonymGroup(listOf("driss", "idriss", "ادريس", "إدريس")),
+    SynonymGroup(listOf("brahim", "ibrahim", "ابراهيم", "إبراهيم")),
+    SynonymGroup(listOf("khalid", "khaled", "خالد")),
+    SynonymGroup(listOf("hamid", "حميد")),
+    SynonymGroup(listOf("mustapha", "moustapha", "mostafa", "مصطفى")),
+    SynonymGroup(listOf("abdelkader", "abdelkrim", "عبد القادر")),
+    SynonymGroup(listOf("laila", "leila", "layla", "ليلى")),
+    SynonymGroup(listOf("fatima", "fatma", "فاطمة", "فاطيمة")),
+    SynonymGroup(listOf("khadija", "khadidja", "خديجة")),
+    SynonymGroup(listOf("aicha", "aisha", "عائشة")),
+    SynonymGroup(listOf("zineb", "zaynab", "زينب")),
+    SynonymGroup(listOf("salma", "سلمى")),
+    SynonymGroup(listOf("samira", "سميرة")),
+    SynonymGroup(listOf("najat", "نجاة")),
+    SynonymGroup(listOf("nadia", "ناديا")),
+    SynonymGroup(listOf("hanane", "hanan", "حنان")),
+    SynonymGroup(listOf("bennani", "بناني")),
+    SynonymGroup(listOf("alaoui", "علوي", "العلوي")),
+    SynonymGroup(listOf("idrissi", "ادريسي", "الادريسي", "الإدريسي")),
+    SynonymGroup(listOf("tazi", "تازي")),
+    SynonymGroup(listOf("berrada", "برادة")),
+    SynonymGroup(listOf("chraibi", "الشرايبي", "شرايبي")),
+    SynonymGroup(listOf("fassi", "فاسي", "الفاسي")),
+    SynonymGroup(listOf("agdal", "اكدال", "أكدال")),
+    SynonymGroup(listOf("zirara", "زرارة")),
+    SynonymGroup(listOf("kenitra", "القنيطرة", "قنيطرة")),
+    SynonymGroup(listOf("rabat", "الرباط")),
+    SynonymGroup(listOf("sale", "سلا")),
+    SynonymGroup(listOf("casablanca", "casa", "الدار البيضاء")),
+    SynonymGroup(listOf("fes", "fez", "فاس")),
+    SynonymGroup(listOf("marrakech", "marrakesh", "مراكش")),
+    SynonymGroup(listOf("tanger", "tangier", "طنجة")),
+    SynonymGroup(listOf("meknes", "مكناس")),
+    SynonymGroup(listOf("oujda", "وجدة")),
+    SynonymGroup(listOf("tetouan", "تطوان")),
+  )
+
+  val glossary: List<GlossaryEntry> = listOf(
+    g("compteur", "Appareil qui mesure la consommation d'eau ou d'électricité d'un abonné.", "counter", "meter", "عداد", "كونطور", "كونتور", "3dad", "kontor"),
+    g("index", "Valeur affichée par le compteur à un moment donné; la consommation est la différence entre deux index.", "reading", "قراءة", "index compteur", "indeks"),
+    g("relevé", "Opération de lecture de l'index d'un compteur sur le terrain.", "releve", "meter reading", "قراءة العداد", "تسجيل القراءة", "relevé de compteur", "lecture"),
+    g("consommation", "Quantité consommée entre deux relevés (m3 pour l'eau, kWh pour l'électricité).", "consumption", "استهلاك", "istihlak", "conso"),
+    g("contrat", "Engagement entre l'abonné et la régie; identifie l'abonnement.", "contract", "police", "abonnement", "عقد", "اشتراك", "كونترا"),
+    g("abonné", "Client titulaire d'un contrat.", "client", "customer", "زبون", "مشترك", "عميل", "كليان"),
+    g("remplacement", "Changement d'un compteur par un autre (usure, panne, calibre, fraude).", "changement de compteur", "replacement", "تبديل العداد", "استبدال العداد", "tabdil", "remplacer"),
+    g("branchement", "Raccordement d'un abonné au réseau (conduite ou câble et compteur).", "connection", "service connection", "ربط", "الربط", "وصلة", "تركيب الاشتراك"),
+    g("fuite", "Perte d'eau d'une conduite, d'un raccord ou après compteur.", "leak", "leakage", "تسرب", "تسربات", "ta9sir", "fuite d'eau", "fuite apres compteur"),
+    g("panne", "Arrêt ou dysfonctionnement d'un compteur ou d'un équipement.", "breakdown", "fault", "عطب", "عطل", "خلل", "عطب العداد", "compteur en panne"),
+    g("compteur bloqué", "Compteur dont l'index n'avance plus alors qu'il y a consommation.", "blocked meter", "stuck meter", "عداد متوقف", "عداد معطل", "كونطور واقف"),
+    g("intervention", "Passage d'un agent sur site pour réparer, poser, remplacer ou contrôler.", "visit", "field visit", "تدخل", "تدخل ميداني", "tadakhol"),
+    g("inventaire", "Recensement des compteurs et abonnés d'une zone avec leur état.", "inventory", "جرد", "jard", "recensement", "الجرد"),
+    g("tournée", "Itinéraire de relevé confié à un releveur.", "route", "round", "جولة", "tournee", "itinéraire"),
+    g("releveur", "Agent chargé de relever les compteurs.", "meter reader", "reader", "عون القراءة", "القارئ", "مسجل القراءات"),
+    g("monophasé", "Compteur électrique pour une alimentation à une phase (logements courants).", "single phase", "mono", "أحادي الطور", "احادي الطور", "monophase"),
+    g("triphasé", "Compteur électrique pour une alimentation à trois phases (forte puissance).", "three phase", "tri", "ثلاثي الطور", "ثلاثية الطور", "triphase"),
+    g("prépayé", "Compteur à carte ou à recharge: le crédit est payé avant la consommation.", "prepaid", "مسبق الدفع", "كارطة", "prepaye", "carte prépayée"),
+    g("calibre", "Intensité maximale ou diamètre nominal du compteur.", "caliber", "rating", "عيار", "القطر", "diamètre"),
+    g("disjoncteur", "Appareil qui coupe le courant en cas de surcharge ou de court-circuit.", "breaker", "circuit breaker", "قاطع التيار", "ديجونكتور", "disjoncteur divisionnaire"),
+    g("coffret", "Boîtier qui protège le compteur et ses raccords.", "box", "meter box", "صندوق العداد", "كوفري", "caisse"),
+    g("scellé", "Plomb posé sur le compteur pour garantir qu'il n'a pas été ouvert.", "seal", "plomb", "ختم", "سيلي", "ختم العداد"),
+    g("fraude", "Branchement illicite ou manipulation du compteur.", "tampering", "theft", "غش", "تلاعب", "سرقة", "raccordement illicite"),
+    g("facture", "Document de paiement basé sur la consommation relevée.", "invoice", "bill", "فاتورة", "فاكتورة", "فواتير"),
+    g("impayé", "Facture non réglée à l'échéance.", "unpaid", "arrears", "غير مؤدى", "متأخرات", "باقي الاستخلاص"),
+    g("coupure", "Interruption de la fourniture (impayé, travaux, sécurité).", "cut off", "disconnection", "قطع", "قطع الماء", "قطع الكهرباء"),
+    g("réouverture", "Remise en service après une coupure.", "reconnection", "reopening", "اعادة الفتح", "إعادة الربط", "remise en service"),
+    g("résiliation", "Fin du contrat à la demande de l'abonné.", "termination", "cancellation", "فسخ العقد", "إلغاء الاشتراك", "resiliation"),
+    g("doublon", "Même valeur présente deux fois ou plus (même compteur, contrat ou téléphone).", "duplicate", "duplicated", "مكرر", "تكرار", "mkarrar", "en double"),
+    g("secteur", "Zone géographique de distribution ou de relevé.", "sector", "zone", "قطاع", "منطقة", "quartier", "district"),
+    g("CIN", "Carte d'identité nationale de l'abonné.", "ID card", "national id", "بطاقة وطنية", "البطاقة الوطنية", "بطاقة التعريف الوطنية", "الكارطة"),
+    g("GPS", "Coordonnées de position du compteur (latitude et longitude).", "coordinates", "position", "احداثيات", "الإحداثيات", "localisation", "خط العرض"),
+    g("surconsommation", "Consommation anormalement élevée par rapport à l'historique.", "high consumption", "excess consumption", "استهلاك مرتفع", "استهلاك مفرط", "consommation anormale"),
+    g("sous-comptage", "Compteur qui enregistre moins que la consommation réelle.", "under registration", "under-reading", "نقص التسجيل", "compteur lent"),
+    g("anomalie", "Écart ou problème constaté lors d'un relevé ou d'une visite.", "anomaly", "defect", "شذوذ", "ملاحظة", "مشكل", "مشكلة"),
+    g("robinet d'arrêt", "Vanne qui permet d'isoler le branchement d'un abonné.", "stop valve", "shut-off valve", "صمام الايقاف", "robinet", "صنبور الايقاف", "vanne"),
+    g("regard", "Chambre où se trouve le compteur d'eau, sous le trottoir ou dans le mur.", "meter chamber", "meter pit", "غرفة العداد", "بالوعة العداد", "chambre de comptage"),
+    g("m3", "Mètre cube: unité de volume d'eau (1000 litres).", "cubic meter", "متر مكعب", "mètre cube", "متر3"),
+    g("kWh", "Kilowattheure: unité d'énergie électrique.", "kilowatt hour", "كيلوواط ساعة", "kwh", "كيلو واط"),
+    g("tarif", "Prix appliqué par tranche de consommation.", "rate", "tariff", "تعريفة", "التعريفة", "tranche"),
+    g("avenant", "Modification d'un contrat existant.", "amendment", "addendum", "ملحق عقد", "تعديل العقد"),
+  )
+
+  val rules: List<SearchRule> = listOf(
+    SearchRule("type-mono", listOf("monophase", "monophasé", "monophasee", "monophasés", "mono", "mono phase", "mono-phase", "monofase", "single phase", "single-phase", "أحادي الطور", "احادي الطور", "احادي", "أحادي", "أحادية الطور"), MeterField.METER_TYPE, null, CondOp.CONTAINS, "mono|monophase|single|احادي"),
+    SearchRule("type-tri", listOf("triphase", "triphasé", "triphasee", "triphasés", "tri phase", "tri-phase", "trifase", "three phase", "three-phase", "ثلاثي الطور", "ثلاثية الطور", "ثلاثي", "ثلاثية", "ثلاثي الاطوار"), MeterField.METER_TYPE, null, CondOp.CONTAINS, "triphase|triph|trifas|three|ثلاثي"),
+    SearchRule("type-prepaid", listOf("prepaye", "prépayé", "prepayee", "prepayes", "prepaid", "pre paye", "pre-paid", "مسبق الدفع", "مسبقة الدفع", "المسبقة الدفع", "المسبق الدفع", "كارطة", "carte prepayee"), MeterField.METER_TYPE, null, CondOp.CONTAINS, "prepay|prepaye|prepaid|مسبق"),
+  )
+
+  val fieldMappings: List<FieldMapping> = listOf(
+    FieldMapping(MeterField.METER, listOf("N° Compteur", "N° CPT", "Num Compteur", "Numero Compteur", "Réf Compteur", "Ref Cpt", "Serial No", "N° Série", "Numéro de série", "رقم العداد", "رقم الكونطور", "رقم السلسلة"), listOf("cpt", "kontor", "كونطور")),
+    FieldMapping(MeterField.CONTRACT, listOf("N° Contrat", "Num Contrat", "Réf Contrat", "N° Police", "N° Abonnement", "Num Police", "رقم العقد", "رقم الاشتراك"), listOf("kontra", "كونترا")),
+    FieldMapping(MeterField.CUSTOMER, listOf("Nom Client", "Nom Abonné", "Nom et Prénom", "Nom Prénom", "Raison Sociale", "Titulaire", "اسم الزبون", "اسم المشترك", "الاسم الكامل"), listOf()),
+    FieldMapping(MeterField.PHONE, listOf("Tél", "Tel 1", "Tel 2", "N° Tél", "GSM", "Mobile", "Portable", "رقم الهاتف", "الهاتف", "رقم الجوال"), listOf()),
+    FieldMapping(MeterField.ID_NUMBER, listOf("N° CIN", "CIN", "CNI", "Carte Nationale", "رقم البطاقة الوطنية", "البطاقة الوطنية"), listOf()),
+    FieldMapping(MeterField.ADDRESS, listOf("Adresse", "Adresse Client", "Adresse Branchement", "Adr", "العنوان", "عنوان الزبون"), listOf()),
+    FieldMapping(MeterField.REGION, listOf("Secteur", "Quartier", "Commune", "Zone", "Ville", "Agence", "Tournée", "القطاع", "الحي", "المنطقة", "الجماعة"), listOf()),
+    FieldMapping(MeterField.METER_TYPE, listOf("Type Compteur", "Calibre", "Type", "Marque Compteur", "نوع العداد", "العيار"), listOf()),
+  )
+
+  val intentWords: List<IntentWords> = listOf(
+    IntentWords(Intent.COUNT, listOf("qdach", "9eddach", "قداش", "شحال", "ch7al", "chhal")),
+    IntentWords(Intent.GROUP_COUNT, listOf("7asab", "hasab", "فكل", "حسب", "par", "selon")),
+    IntentWords(Intent.DUPLICATES, listOf("mkarrar", "مكرر", "doublon", "en double", "duplicated")),
+  )
+
+  val examples: List<SkillExample> = listOf(
+    ex("quel est le téléphone de Laila Chraibi", null, listOf(MeterField.PHONE), null),
+    ex("quelle est l'adresse d'Omar Tazi", null, listOf(MeterField.ADDRESS), null),
+    ex("donne moi le contrat de Hassan Alaoui", null, listOf(MeterField.CONTRACT), null),
+    ex("combien de compteurs triphasés à Zirara", Intent.COUNT, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "triph")),
+    ex("nombre de clients par secteur", Intent.GROUP_COUNT, listOf(), MeterField.REGION),
+    ex("clients sans CIN", null, listOf(), null, cond(MeterField.ID_NUMBER, CondOp.EMPTY, null)),
+    ex("compteurs en doublon", Intent.DUPLICATES, listOf(), null),
+    ex("contrats en double", Intent.DUPLICATES, listOf(), null),
+    ex("numéros de téléphone répétés", Intent.DUPLICATES, listOf(), null),
+    ex("liste des compteurs prépayés", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "prepay")),
+    ex("moyenne de la consommation", Intent.AGGREGATE, listOf(), null),
+    ex("somme consommation secteur Zirara", Intent.AGGREGATE, listOf(), null),
+    ex("top 5 consommation", null, listOf(), null),
+    ex("clients dont la consommation dépasse 900", null, listOf(), null, cond(null, CondOp.GREATER, "900")),
+    ex("compteurs avec consommation inférieure à 20", null, listOf(), null, cond(null, CondOp.LESS, "20")),
+    ex("combien de clients sans téléphone", Intent.COUNT, listOf(), null, cond(MeterField.PHONE, CondOp.EMPTY, null)),
+    ex("how many meters are in Agdal", Intent.COUNT, listOf(), null),
+    ex("show me the phone of Said Tazi", null, listOf(MeterField.PHONE), null),
+    ex("customers without address", null, listOf(), null, cond(MeterField.ADDRESS, CondOp.EMPTY, null)),
+    ex("duplicate contracts", Intent.DUPLICATES, listOf(), null),
+    ex("count meters by type", Intent.GROUP_COUNT, listOf(), MeterField.METER_TYPE),
+    ex("number of customers per sector", Intent.GROUP_COUNT, listOf(), MeterField.REGION),
+    ex("single phase meters", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "mono")),
+    ex("three phase meters in Kenitra", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "three")),
+    ex("average consumption", Intent.AGGREGATE, listOf(), null),
+    ex("total consumption", Intent.AGGREGATE, listOf(), null),
+    ex("what is the address of Youssef Idrissi", null, listOf(MeterField.ADDRESS), null),
+    ex("wrini telifon dyal Karim Bennani", null, listOf(MeterField.PHONE), null),
+    ex("3tini l'adresse dyal Samira", null, listOf(MeterField.ADDRESS), null),
+    ex("ch7al men kontor f Hay Nasr", Intent.COUNT, listOf(), null),
+    ex("chhal men client f kol secteur", Intent.GROUP_COUNT, listOf(), MeterField.REGION),
+    ex("chkoun li 3ndo had l'3dad", null, listOf(MeterField.CUSTOMER), null),
+    ex("wach kayn chi contrat mkarrar", Intent.DUPLICATES, listOf(), null),
+    ex("les clients li ma 3ndhom hatif", null, listOf(), null, cond(MeterField.PHONE, CondOp.EMPTY, null)),
+    ex("klian bla CIN", null, listOf(), null, cond(MeterField.ID_NUMBER, CondOp.EMPTY, null)),
+    ex("wrini les compteurs mono", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "mono")),
+    ex("kontor triphasé f Zirara", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "triph")),
+    ex("ch7al men prepaid", Intent.COUNT, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "prepay")),
+    ex("moyenne dyal istihlak", Intent.AGGREGATE, listOf(), null),
+    ex("top 3 dyal consommation", null, listOf(), null),
+    ex("كم عدد العدادات أحادية الطور", Intent.COUNT, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "mono")),
+    ex("اعرض الزبناء بدون هاتف", null, listOf(), null, cond(MeterField.PHONE, CondOp.EMPTY, null)),
+    ex("ما هو عنوان الزبون فاطمة", null, listOf(MeterField.ADDRESS), null),
+    ex("العقود المتكررة", Intent.DUPLICATES, listOf(), null),
+    ex("أرقام الهواتف المكررة", Intent.DUPLICATES, listOf(), null),
+    ex("عدد الزبناء لكل قطاع", Intent.GROUP_COUNT, listOf(), MeterField.REGION),
+    ex("اعرض العدادات المسبقة الدفع", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "prepay")),
+    ex("شحال من عداد ثلاثي الطور", Intent.COUNT, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "ثلاثي")),
+    ex("وريني الكليان اللي ما عندهمش تيليفون", null, listOf(), null, cond(MeterField.PHONE, CondOp.EMPTY, null)),
+    ex("عطيني نمرة هاتف خديجة", null, listOf(MeterField.PHONE), null),
+    ex("قداش من كونطور ف الحي", Intent.COUNT, listOf(), null),
+    ex("شكون عندو عقد", null, listOf(MeterField.CUSTOMER), null),
+    ex("متوسط الاستهلاك", Intent.AGGREGATE, listOf(), null),
+    ex("مجموع الاستهلاك", Intent.AGGREGATE, listOf(), null),
+    ex("clients sans adresse à Rabat", null, listOf(), null, cond(MeterField.ADDRESS, CondOp.EMPTY, null)),
+    ex("compteurs monophasés", null, listOf(), null, cond(MeterField.METER_TYPE, CondOp.CONTAINS_ANY, "mono")),
+    ex("répartition des clients par type", Intent.GROUP_COUNT, listOf(), MeterField.METER_TYPE),
+    ex("distribution par quartier", Intent.GROUP_COUNT, listOf(), MeterField.REGION),
+    ex("dernier index", Intent.LIST, listOf(), null),
+    ex("liste des clients avec téléphone", null, listOf(), null, cond(MeterField.PHONE, CondOp.NOT_EMPTY, null)),
+    ex("telephne de Nadia", null, listOf(MeterField.PHONE), null),
+    ex("adrese du client Brahim", null, listOf(MeterField.ADDRESS), null),
+    ex("contart de Rachid", null, listOf(MeterField.CONTRACT), null),
+    ex("compter les compteurs", Intent.COUNT, listOf(), null),
+    ex("how many customers have no phone number", Intent.COUNT, listOf(), null, cond(MeterField.PHONE, CondOp.EMPTY, null)),
+    ex("list the customers with ID card", null, listOf(), null, cond(MeterField.ID_NUMBER, CondOp.NOT_EMPTY, null)),
+    ex("meters whose consumption is above 400", null, listOf(), null, cond(null, CondOp.GREATER, "400")),
+    ex("top 10 highest consumption", null, listOf(), null),
+    ex("meters under 30 consumption", null, listOf(), null, cond(null, CondOp.LESS, "30")),
+    ex("consumption between 100 and 200", null, listOf(), null, cond(null, CondOp.BETWEEN, "100")),
+    ex("sort by consumption descending", null, listOf(), null),
+    ex("trier par consommation décroissant", null, listOf(), null),
+    ex("رتب حسب الاستهلاك تنازلي", null, listOf(), null),
+    ex("ch7al f kol type", Intent.GROUP_COUNT, listOf(), MeterField.METER_TYPE),
+    ex("sans téléphone ni CIN", null, listOf(), null, cond(MeterField.PHONE, CondOp.EMPTY, null), cond(MeterField.ID_NUMBER, CondOp.EMPTY, null)),
+  )
+
+  /** The built-in pack. Its id is reserved: a pack with the same id imported by the person is used besides it, never instead of it. */
+  val pack: SkillPack by lazy {
+    SkillPack(
+      id = "amin-builtin", name = "Amin built-in knowledge", version = "1.0", author = "Amin AI Search",
+      description = "Multilingual meter and field-work knowledge: Darija, Arabic, French, English.",
+      synonyms = synonyms, fieldMappings = fieldMappings, rules = rules, examples = examples, glossary = glossary, intentWords = intentWords,
+    )
+  }
+
+  private val baseSet: SkillSet by lazy { SkillSet(listOf(pack)) }
+
+  /** The built-in knowledge together with the packs the person activated (which come after it and may add to it). */
+  fun skillSet(active: SkillSet?): SkillSet = if (active == null || active.packs.isEmpty()) baseSet else SkillSet(listOf(pack) + active.packs)
+
+  /** Header names to recognise in files imported from now on: the built-in ones, then the person's. */
+  fun headerAliases(active: SkillSet?): Map<String, MeterField> = baseSet.headerAliases() + (active?.headerAliases() ?: emptyMap())
+}

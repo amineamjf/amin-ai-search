@@ -69,6 +69,14 @@
 * NOT tested: real phone, Arabic/French layout, the Android share sheet, opening the XLSX in Excel, the call button, the two paste/copy training buttons, large real files.
 * Open: card buttons wrap to two lines on a narrow screen; an updated version of an already active pack activates without a separate confirmation.
 
+### Stage 5 — independent understanding benchmark + built-in multilingual knowledge (CI result: see eval/understanding/results/)
+* `eval/understanding/questions80.json` (dev set) and `heldout60.json` (held-out set, never used to tune): written by separate agents that never saw the code. Scorer: `UnderstandingEval.kt`; test: `UnderstandingEvalTest`. Strict = intent, shown fields, grouping, every condition on the right column, no invented condition. Functional = same, but a text condition on "any column" with the right value counts.
+* Baseline (engine at d133e65, local compile of the same sources): dev strict 22.5% / functional 39.4%; held-out strict 16.7% / functional 25.8%.
+* After (this stage): dev strict 76.3% / functional 100%; held-out strict 56.7% / functional 85.0%. The dev set was used to tune the vocabulary, so the held-out numbers are the honest ones.
+* Added: `Lexicon.kt` (Darija Arabic/Latin, MSA, French, English words, typos, number words, concept columns such as consumption), parser changes (typo correction for Latin words of 5+ letters, duplicate-column nearness, "avec <col> > N", "les 10 plus grands", who/chkoun shows the customer), `BuiltinKnowledge.kt` (synonyms incl. names across Latin/Arabic, ~40-term glossary, meter-type rules, header aliases, ~75 self-tests) applied to every question in `AminRepository.ask` next to the person's active packs. Numbers are never widened.
+* Known gaps: a name after "de/ديال/of" is searched on any column, not on the customer column (functional, not strict); places after "f/dans/in" likewise; no sentence-level negation beyond "sans/bla/ما عندهم".
+* Local fast loop (no Gradle): the Kotlin compiler jar inside /opt/gradle-*/lib can compile the parser files with a stub Db; used to iterate, CI remains the authority.
+
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 

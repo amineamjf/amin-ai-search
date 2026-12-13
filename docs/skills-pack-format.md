@@ -15,3 +15,9 @@ Sections (all optional except the identity fields):
 
 Safety: numbers are never approximated or widened by a pack; a bad pack is rejected with the list of problems and nothing is changed.
 Replacing a pack keeps the previous text in a history table; deleting keeps a history copy too. Skill tables are part of the whole-database backup.
+
+## Alternative spellings in a rule value
+
+For a rule with `"op": "contains"` on a text field (not meter, contract, phone, id_number, latitude, longitude), `value` may list several
+spellings separated by `|`: `"value": "mono|monophase|single"` matches a record that contains any of them. The app's built-in
+knowledge (`BuiltinKnowledge.kt`) uses this for meter types.

@@ -66,10 +66,16 @@ object UnderstandingEval {
     else -> false
   }
 
-  private fun valueOk(expected: String?, c: Condition): Boolean {
+  private fun keysOf(c: Condition): List<String> = (listOf(c.value, c.value2) + c.values).map { MeterText.key(it) }.filter { it.isNotEmpty() }
+
+  /**
+   * A value like "Karim Bennani" may be searched as one phrase or as two conditions (one per word, all required) and may be widened
+   * with synonyms: what counts is that every word of the expected value is in the conditions that cover it.
+   */
+  private fun partsFound(expected: String?, candidates: List<Condition>): Boolean {
     if (expected == null) return true
-    val have = (listOf(c.value, c.value2) + c.values).map { MeterText.key(it) }.filter { it.isNotEmpty() }
-    return expected.split(',').map { MeterText.key(it) }.filter { it.isNotEmpty() }.all { p -> have.any { it.contains(p) } }
+    val have = candidates.flatMap { keysOf(it) }
+    return expected.split(',', ' ').map { MeterText.key(it) }.filter { it.isNotEmpty() }.all { p -> have.any { it.contains(p) } }
   }
 
   /** The columns the answer will display: asked-for columns, the duplicate column and the aggregated column. */
@@ -96,20 +102,43 @@ object UnderstandingEval {
     val sh = shown(q)
     val showOk = item.show.all { f -> sh.any { refIs(f, it) } }
     val groupOk = item.groupBy == null || (q.groupBy != null && refIs(item.groupBy, q.groupBy!!))
-    val used = HashSet<Int>()
-    fun match(strictCol: Boolean): Boolean = item.conditions.all { e ->
-      val idx = q.conditions.indices.firstOrNull { i ->
-        val c = q.conditions[i]
-        val colOk = refIs(e.field, c.column) || (!strictCol && c.column.isAny && e.op != "empty" && e.op != "not_empty")
-        i !in used && colOk && opOk(e.op, c.op) && valueOk(e.value, c)
+    /** The indexes of the actual conditions that explain the expected ones, or null when one expected condition is missing. */
+    fun match(strictCol: Boolean): Set<Int>? {
+      val used = HashSet<Int>()
+      for (e in item.conditions) {
+        val candidates = q.conditions.indices.filter { i ->
+          val c = q.conditions[i]
+          val colOk = refIs(e.field, c.column) || (!strictCol && c.column.isAny && (e.op == "contains" || e.op == "equals"))
+          colOk && opOk(e.op, c.op)
+        }
+        if (candidates.isEmpty() || !partsFound(e.value, candidates.map { q.conditions[it] })) return null
+        val parts = e.value?.split(',', ' ')?.map { MeterText.key(it) }?.filter { it.isNotEmpty() }.orEmpty()
+        used += if (e.value == null) candidates.take(1)
+        else candidates.filter { i -> keysOf(q.conditions[i]).any { k -> parts.any { p -> k.contains(p) || p.contains(k) } } }
       }
-      if (idx != null) used += idx
-      idx != null
+      // The other words of the same name ("Said" beside the expected "Tazi") belong to it: they sit right next to a covered word.
+      val words = MeterText.words(item.question).split(' ').map { MeterText.key(it) }
+      fun adjacent(x: String, y: String): Boolean {
+        if (x.isEmpty() || y.isEmpty()) return false
+        return words.indices.any { i -> i + 1 < words.size && ((words[i] == x && words[i + 1] == y) || (words[i] == y && words[i + 1] == x)) }
+      }
+      var grown = true
+      while (grown) {
+        grown = false
+        for (i in q.conditions.indices) {
+          if (i in used) continue
+          val c = q.conditions[i]
+          if (c.op !in setOf(CondOp.CONTAINS, CondOp.CONTAINS_ANY, CondOp.EQUALS)) continue
+          if (used.any { u -> adjacent(MeterText.key(c.value), MeterText.key(q.conditions[u].value)) }) { used += i; grown = true }
+        }
+      }
+      return used
     }
-    val strictCond = match(true)
-    used.clear()
-    val functionalCond = match(false)
-    val noJunk = q.conditions.size <= item.conditions.size
+    val strictUsed = match(true)
+    val functionalUsed = match(false)
+    val strictCond = strictUsed != null
+    val functionalCond = functionalUsed != null
+    val noJunk = (functionalUsed ?: strictUsed ?: emptySet()).size >= q.conditions.size
     return Verdict(item, intentOk, showOk, groupOk, strictCond, noJunk, functionalCond, describe(q))
   }
 

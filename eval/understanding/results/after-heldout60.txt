@@ -1,0 +1,196 @@
+=== UNDERSTANDING REPORT: heldout60 after ===
+TOTAL strict     : 68/120 (56.7%)
+TOTAL functional : 102/120 (85.0%)
+  FR headers: strict 34/60, functional 51/60
+  AR headers: strict 34/60, functional 51/60
+-- by language (strict / functional)
+  darija    16/32    28/32 
+  en        12/16    16/16 
+  fr        20/28    22/28 
+  mixed      6/24    20/24 
+  msa       14/20    16/20 
+-- by intent (strict / functional)
+  LIST          32/64    50/64 
+  COUNT          6/16    16/16 
+  GROUP_COUNT   10/12    12/12 
+  DUPLICATES    10/12    10/12 
+  AGGREGATE     10/16    14/16 
+-- components: intent 98.3%, show 96.7%, group 100.0%, conditions 63.3%, no-junk 86.7%
+-- FR headers: per question (P = understood strictly, f = only functionally, X = failed)
+  [f] #1 (darija) شنو هو رقم التيليفون ديال كريم Bennani؟
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'كريم|كريم|karim'; any contains_any 'bennani|bennani|بناني']
+  [f] #2 (darija) عافاك عطيني العنوان ديال سعاد Alaoui
+        got: intent=LIST show=[address] group=null dup=null agg=null conds=[any contains 'سعاد'; any contains_any 'alaoui|alaoui|علوي|العلوي']
+  [f] #3 (darija) شحال من عداد كاين فحي السلام؟
+        got: intent=COUNT show=[meter] group=null dup=null agg=null conds=[any contains 'فحي'; any contains_any 'السلام|السلام|salam|سلام']
+  [P] #4 (darija) شحال د الكونطورات فكل قطاع
+  [P] #5 (darija) الزبناء اللي ما عندهمش تيليفون
+  [P] #6 (darija) ورّيني العدادات اللي الاستهلاك ديالهم كتر من 300
+  [P] #7 (darija) شكون اللي مكرر عندو نفس رقم العقد؟
+  [P] #8 (darija) عطيني أكبر 10 د الاستهلاك
+  [f] #9 (darija) wrini ch7al mn 3dad kayn f Agdal
+        got: intent=COUNT show=[meter] group=null dup=null agg=null conds=[any contains_any 'agdal|agdal|اكدال']
+  [f] #10 (darija) 3tini numero dyal tel dyal Karim Bennani
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'karim|karim|كريم'; any contains_any 'bennani|bennani|بناني']
+  [P] #11 (darija) les clients li ma 3ndhomch CIN
+  [P] #12 (darija) ch7al mn compteur triphasé kayn?
+  [X] #13 (darija) 3awnni nchouf les doublons dyal numero compteur
+        got: intent=DUPLICATES show=[] group=null dup=meter agg=null conds=[any equals '3awnni']
+  [f] #14 (darija) ch7al moyenne dyal consommation f Zirara
+        got: intent=AGGREGATE show=[] group=null dup=null agg=consommation conds=[any contains_any 'zirara|zirara|زراره']
+  [P] #15 (darija) ghir li consommation dyalhom bin 100 w 250
+  [X] #16 (darija) wrini l3enwan dyal l3dad 45872
+        got: intent=LIST show=[] group=null dup=null agg=null conds=[any equals 'l3enwan'; meter equals '45872']
+  [P] #17 (msa) ما هو رقم هاتف الزبون كريم Bennani؟
+  [P] #18 (msa) كم عدد العدادات في منطقة سيدي قاسم؟
+  [P] #19 (msa) اعرض عدد العدادات لكل حي
+  [X] #20 (msa) اعرض الزبائن الذين لا يملكون عنوانا
+        got: intent=LIST show=[customer] group=null dup=null agg=null conds=[any not_contains 'عنوانا']
+  [P] #21 (msa) ما هو متوسط الاستهلاك؟
+  [P] #22 (msa) اعرض أرقام العدادات المكررة
+  [P] #23 (msa) ما مجموع الاستهلاك في حي النور؟
+  [X] #24 (msa) اعرض العدادات من النوع مسبق الدفع
+        got: intent=LIST show=[meter, meter_type] group=null dup=null agg=null conds=[meter_type contains_any 'prepay|prepay|prepaye|prepaid|مسبق']
+  [P] #25 (msa) أعطني الزبائن الذين استهلاكهم أقل من 50
+  [f] #26 (msa) ابحث عن العقد رقم 7731205
+        got: intent=LIST show=[contract] group=null dup=null agg=null conds=[any equals '7731205']
+  [f] #27 (fr) Quel est le numéro de téléphone de Karim Bennani ?
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'karim|karim|كريم'; any contains_any 'bennani|bennani|بناني']
+  [P] #28 (fr) combien de compteurs dans le secteur Hay Salam
+  [P] #29 (fr) nombre de compteurs par secteur
+  [P] #30 (fr) clients sans telephone
+  [P] #31 (fr) liste des compteurs monophasé
+  [P] #32 (fr) doublons sur le numero de contrat
+  [X] #33 (fr) Quelle est la consomation moyenne ?
+        got: intent=LIST show=[consommation] group=null dup=null agg=null conds=[]
+  [X] #34 (fr) les 5 plus grosses consommations
+        got: intent=LIST show=[consommation] group=null dup=null agg=null conds=[any equals '5'; any contains 'plus grosses']
+  [P] #35 (fr) adresse du client Sara Idrissi stp
+  [P] #36 (fr) compteurs avec consommation superieure a 500
+  [X] #37 (fr) Qui n'a pas de CIN renseigné ?
+        got: intent=LIST show=[customer] group=null dup=null agg=null conds=[id_number not_contains 'renseigné']
+  [P] #38 (fr) répartition des compteurs par type
+  [P] #39 (fr) le compteur numéro 100234 appartient à quel client ?
+  [P] #40 (fr) total de la conso du secteur Sidi Kacem
+  [f] #41 (en) What is Youssef Tazi's phone number?
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'youssef|youssef|youssouf|yousef|yusuf|يوسف'; any contains_any 'tazi|tazi|تازي'; any contains 's']
+  [f] #42 (en) How many meters are there in Agdal?
+        got: intent=COUNT show=[meter] group=null dup=null agg=null conds=[any contains_any 'agdal|agdal|اكدال']
+  [P] #43 (en) show customers with no phone number
+  [P] #44 (en) count of meters per region
+  [P] #45 (en) average consumption of prepaid meters
+  [P] #46 (en) list duplicate contract numbers
+  [P] #47 (en) top 10 highest consumption
+  [P] #48 (en) meters with consumption between 200 and 400
+  [X] #49 (mixed) wrini phone dyal clients f Hay Salam li consommation > 300
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[customer contains 'hay'; customer contains_any 'salam|salam|سلام|السلام'; consommation greater '300']
+  [f] #50 (mixed) clients sans CIN fi Zirara
+        got: intent=LIST show=[customer] group=null dup=null agg=null conds=[id_number empty ''; any contains_any 'zirara|zirara|زراره']
+  [f] #51 (mixed) ch7al mn triphasé kayn f Agdal
+        got: intent=COUNT show=[] group=null dup=null agg=null conds=[any contains_any 'agdal|agdal|اكدال'; meter_type contains_any 'triphase|triphase|triph|trifas|three|ثلاثي']
+  [P] #52 (mixed) show me les compteurs prépayé sans téléphone
+  [f] #53 (mixed) عطيني numéro de téléphone ديال Karim Bennani
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'karim|karim|كريم'; any contains_any 'bennani|bennani|بناني']
+  [f] #54 (mixed) moyenne consommation des monophasé à Sidi Kacem
+        got: intent=AGGREGATE show=[] group=null dup=null agg=consommation conds=[any contains_any 'sidi|sidi|سيدي'; any contains_any 'kacem|kacem|kassem|qasim|قاسم'; meter_type contains_any 'mono|mono|monophase|single|احادي']
+  [P] #55 (mixed) doublons téléphone f secteur Nour
+  [f] #56 (mixed) كم client sans adresse في Zirara
+        got: intent=COUNT show=[customer] group=null dup=null agg=null conds=[address empty ''; any contains_any 'zirara|zirara|زراره']
+  [X] #57 (mixed) list clients Bennani avec adresse et telephone
+        got: intent=LIST show=[customer, phone] group=null dup=null agg=null conds=[any contains_any 'bennani|bennani|بناني'; address not_empty '']
+  [f] #58 (mixed) ch7al mn compteur par type f Hay Salam
+        got: intent=GROUP_COUNT show=[meter] group=meter_type dup=null agg=null conds=[any contains 'hay'; any contains_any 'salam|salam|سلام|السلام']
+  [f] #59 (mixed) les contrats dyal clients li consommation moins de 20 f Agdal
+        got: intent=LIST show=[contract, customer] group=null dup=null agg=null conds=[consommation less '20'; any contains_any 'agdal|agdal|اكدال']
+  [P] #60 (mixed) total consumption dyal triphasé
+-- AR headers: per question (P = understood strictly, f = only functionally, X = failed)
+  [f] #1 (darija) شنو هو رقم التيليفون ديال كريم Bennani؟
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'كريم|كريم|karim'; any contains_any 'bennani|bennani|بناني']
+  [f] #2 (darija) عافاك عطيني العنوان ديال سعاد Alaoui
+        got: intent=LIST show=[address] group=null dup=null agg=null conds=[any contains 'سعاد'; any contains_any 'alaoui|alaoui|علوي|العلوي']
+  [f] #3 (darija) شحال من عداد كاين فحي السلام؟
+        got: intent=COUNT show=[meter] group=null dup=null agg=null conds=[any contains 'فحي'; any contains_any 'السلام|السلام|salam|سلام']
+  [P] #4 (darija) شحال د الكونطورات فكل قطاع
+  [P] #5 (darija) الزبناء اللي ما عندهمش تيليفون
+  [P] #6 (darija) ورّيني العدادات اللي الاستهلاك ديالهم كتر من 300
+  [P] #7 (darija) شكون اللي مكرر عندو نفس رقم العقد؟
+  [P] #8 (darija) عطيني أكبر 10 د الاستهلاك
+  [f] #9 (darija) wrini ch7al mn 3dad kayn f Agdal
+        got: intent=COUNT show=[meter] group=null dup=null agg=null conds=[any contains_any 'agdal|agdal|اكدال']
+  [f] #10 (darija) 3tini numero dyal tel dyal Karim Bennani
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'karim|karim|كريم'; any contains_any 'bennani|bennani|بناني']
+  [P] #11 (darija) les clients li ma 3ndhomch CIN
+  [P] #12 (darija) ch7al mn compteur triphasé kayn?
+  [X] #13 (darija) 3awnni nchouf les doublons dyal numero compteur
+        got: intent=DUPLICATES show=[] group=null dup=meter agg=null conds=[any equals '3awnni']
+  [f] #14 (darija) ch7al moyenne dyal consommation f Zirara
+        got: intent=AGGREGATE show=[] group=null dup=null agg=الاستهلاك conds=[any contains_any 'zirara|zirara|زراره']
+  [P] #15 (darija) ghir li consommation dyalhom bin 100 w 250
+  [X] #16 (darija) wrini l3enwan dyal l3dad 45872
+        got: intent=LIST show=[] group=null dup=null agg=null conds=[any equals 'l3enwan'; meter equals '45872']
+  [P] #17 (msa) ما هو رقم هاتف الزبون كريم Bennani؟
+  [P] #18 (msa) كم عدد العدادات في منطقة سيدي قاسم؟
+  [P] #19 (msa) اعرض عدد العدادات لكل حي
+  [X] #20 (msa) اعرض الزبائن الذين لا يملكون عنوانا
+        got: intent=LIST show=[customer] group=null dup=null agg=null conds=[any not_contains 'عنوانا']
+  [P] #21 (msa) ما هو متوسط الاستهلاك؟
+  [P] #22 (msa) اعرض أرقام العدادات المكررة
+  [P] #23 (msa) ما مجموع الاستهلاك في حي النور؟
+  [X] #24 (msa) اعرض العدادات من النوع مسبق الدفع
+        got: intent=LIST show=[meter, meter_type] group=null dup=null agg=null conds=[meter_type contains_any 'prepay|prepay|prepaye|prepaid|مسبق']
+  [P] #25 (msa) أعطني الزبائن الذين استهلاكهم أقل من 50
+  [f] #26 (msa) ابحث عن العقد رقم 7731205
+        got: intent=LIST show=[contract] group=null dup=null agg=null conds=[any equals '7731205']
+  [f] #27 (fr) Quel est le numéro de téléphone de Karim Bennani ?
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'karim|karim|كريم'; any contains_any 'bennani|bennani|بناني']
+  [P] #28 (fr) combien de compteurs dans le secteur Hay Salam
+  [P] #29 (fr) nombre de compteurs par secteur
+  [P] #30 (fr) clients sans telephone
+  [P] #31 (fr) liste des compteurs monophasé
+  [P] #32 (fr) doublons sur le numero de contrat
+  [X] #33 (fr) Quelle est la consomation moyenne ?
+        got: intent=LIST show=[الاستهلاك] group=null dup=null agg=null conds=[]
+  [X] #34 (fr) les 5 plus grosses consommations
+        got: intent=LIST show=[الاستهلاك] group=null dup=null agg=null conds=[any equals '5'; any contains 'plus grosses']
+  [P] #35 (fr) adresse du client Sara Idrissi stp
+  [P] #36 (fr) compteurs avec consommation superieure a 500
+  [X] #37 (fr) Qui n'a pas de CIN renseigné ?
+        got: intent=LIST show=[customer] group=null dup=null agg=null conds=[id_number not_contains 'renseigné']
+  [P] #38 (fr) répartition des compteurs par type
+  [P] #39 (fr) le compteur numéro 100234 appartient à quel client ?
+  [P] #40 (fr) total de la conso du secteur Sidi Kacem
+  [f] #41 (en) What is Youssef Tazi's phone number?
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'youssef|youssef|youssouf|yousef|yusuf|يوسف'; any contains_any 'tazi|tazi|تازي'; any contains 's']
+  [f] #42 (en) How many meters are there in Agdal?
+        got: intent=COUNT show=[meter] group=null dup=null agg=null conds=[any contains_any 'agdal|agdal|اكدال']
+  [P] #43 (en) show customers with no phone number
+  [P] #44 (en) count of meters per region
+  [P] #45 (en) average consumption of prepaid meters
+  [P] #46 (en) list duplicate contract numbers
+  [P] #47 (en) top 10 highest consumption
+  [P] #48 (en) meters with consumption between 200 and 400
+  [X] #49 (mixed) wrini phone dyal clients f Hay Salam li consommation > 300
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[customer contains 'hay'; customer contains_any 'salam|salam|سلام|السلام'; الاستهلاك greater '300']
+  [f] #50 (mixed) clients sans CIN fi Zirara
+        got: intent=LIST show=[customer] group=null dup=null agg=null conds=[id_number empty ''; any contains_any 'zirara|zirara|زراره']
+  [f] #51 (mixed) ch7al mn triphasé kayn f Agdal
+        got: intent=COUNT show=[] group=null dup=null agg=null conds=[any contains_any 'agdal|agdal|اكدال'; meter_type contains_any 'triphase|triphase|triph|trifas|three|ثلاثي']
+  [P] #52 (mixed) show me les compteurs prépayé sans téléphone
+  [f] #53 (mixed) عطيني numéro de téléphone ديال Karim Bennani
+        got: intent=LIST show=[phone] group=null dup=null agg=null conds=[any contains_any 'karim|karim|كريم'; any contains_any 'bennani|bennani|بناني']
+  [f] #54 (mixed) moyenne consommation des monophasé à Sidi Kacem
+        got: intent=AGGREGATE show=[] group=null dup=null agg=الاستهلاك conds=[any contains_any 'sidi|sidi|سيدي'; any contains_any 'kacem|kacem|kassem|qasim|قاسم'; meter_type contains_any 'mono|mono|monophase|single|احادي']
+  [P] #55 (mixed) doublons téléphone f secteur Nour
+  [f] #56 (mixed) كم client sans adresse في Zirara
+        got: intent=COUNT show=[customer] group=null dup=null agg=null conds=[address empty ''; any contains_any 'zirara|zirara|زراره']
+  [X] #57 (mixed) list clients Bennani avec adresse et telephone
+        got: intent=LIST show=[customer, phone] group=null dup=null agg=null conds=[any contains_any 'bennani|bennani|بناني'; address not_empty '']
+  [f] #58 (mixed) ch7al mn compteur par type f Hay Salam
+        got: intent=GROUP_COUNT show=[meter] group=meter_type dup=null agg=null conds=[any contains 'hay'; any contains_any 'salam|salam|سلام|السلام']
+  [f] #59 (mixed) les contrats dyal clients li consommation moins de 20 f Agdal
+        got: intent=LIST show=[contract, customer] group=null dup=null agg=null conds=[الاستهلاك less '20'; any contains_any 'agdal|agdal|اكدال']
+  [P] #60 (mixed) total consumption dyal triphasé
+=== END REPORT ===
+
+builtin examples FR headers: 75/75
+builtin examples AR headers: 75/75

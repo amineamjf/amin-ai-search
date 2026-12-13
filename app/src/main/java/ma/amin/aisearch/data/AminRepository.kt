@@ -6,6 +6,7 @@ import android.os.StatFs
 import android.provider.OpenableColumns
 import android.util.Xml
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import ma.amin.aisearch.core.data.BuiltinKnowledge
 import ma.amin.aisearch.core.data.Gps
 import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.core.data.Answer
@@ -141,9 +142,11 @@ class AminRepository(private val context: Context) {
     val engine = engine(db)
     val columns = engine.columns(importIds)
     val skills = runCatching { SkillStore(db).activeSet() }.getOrNull()
-    val question = if (skills == null || skills.isEmpty) QuestionParser(columns).parse(text) else skills.parse(text, columns)
-    // A question about a term of an approved pack is answered from its glossary; anything else searches the records.
-    val definition = skills?.define(text)
+    // The built-in knowledge is always applied, together with the packs the person activated.
+    val knowledge = BuiltinKnowledge.skillSet(skills)
+    val question = knowledge.parse(text, columns)
+    // A question about a term of the glossary is answered from it; anything else searches the records.
+    val definition = knowledge.define(text)
     val answer = if (definition != null) Answer.Glossary(question, definition)
     else QuestionAnswerer(engine, SearchMemory(db)).answer(question, importIds)
     val kind = if (answer is Answer.Approximate) DiagKind.FUZZY else Diagnostics.classify(text)
@@ -195,20 +198,20 @@ class AminRepository(private val context: Context) {
     val pack = SkillPackCodec.parse(text)
     val store = SkillStore(db)
     store.install(pack, allowOlder = true)
-    MeterField.extraHeaders = store.activeSet().headerAliases()
+    MeterField.extraHeaders = BuiltinKnowledge.headerAliases(store.activeSet())
     pack
   }
 
   suspend fun skillSetActive(id: String, active: Boolean) = locked { db ->
     val store = SkillStore(db)
     store.setActive(id, active)
-    MeterField.extraHeaders = store.activeSet().headerAliases()
+    MeterField.extraHeaders = BuiltinKnowledge.headerAliases(store.activeSet())
   }
 
   suspend fun skillDelete(id: String) = locked { db ->
     val store = SkillStore(db)
     store.delete(id)
-    MeterField.extraHeaders = store.activeSet().headerAliases()
+    MeterField.extraHeaders = BuiltinKnowledge.headerAliases(store.activeSet())
   }
 
   suspend fun skillTest(id: String, importIds: Set<Long>): List<SkillTestResult> = locked { db ->
@@ -380,7 +383,7 @@ class AminRepository(private val context: Context) {
     runCatching {
       val skills = SkillStore(db)
       skills.ensure()
-      MeterField.extraHeaders = skills.activeSet().headerAliases()
+      MeterField.extraHeaders = BuiltinKnowledge.headerAliases(skills.activeSet())
     }
     database = db
     return db

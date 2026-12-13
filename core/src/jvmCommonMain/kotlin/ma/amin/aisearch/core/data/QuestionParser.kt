@@ -93,7 +93,8 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
     fun closeColumn() {
       val col = currentColumn ?: return
       if (!columnHasValue) {
-        if (duplicate && duplicateColumn == null) duplicateColumn = col.ref else if (col.ref !in show) show += col.ref
+        if (duplicate && duplicateColumn == null && isNextToDuplicateKeyword(toks, toks.indexOf(col))) duplicateColumn = col.ref
+        else if (col.ref !in show) show += col.ref
       }
       currentColumn = null
       columnHasValue = false
@@ -184,7 +185,8 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       when (t) {
         is Tok.Key -> when (t.kw) {
           Kw.ASK -> askedBefore = true
-          Kw.COUNT, Kw.DUPLICATE -> Unit
+          Kw.COUNT -> Unit
+          Kw.DUPLICATE -> if (context == Kw.HAS || context == Kw.NOT || context == Kw.EMPTY) context = null
           Kw.GROUP, Kw.SORT, Kw.TOP, Kw.BOTTOM, Kw.SUM, Kw.AVG -> { closeColumn(); context = t.kw }
           Kw.DESC, Kw.ASC -> {
             desc = t.kw == Kw.DESC
@@ -236,7 +238,11 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
             Kw.HAS -> {
               val next = toks.getOrNull(i + 1)
               closeColumn()
-              if (next == null || next is Tok.Key || next is Tok.Column || next is Tok.Stop) {
+              val comparison = next is Tok.Key && next.kw in setOf(Kw.GT, Kw.GTE, Kw.LT, Kw.LTE, Kw.BETWEEN, Kw.EQ, Kw.STARTS, Kw.ENDS, Kw.CONTAINS)
+              if (comparison) {
+                currentColumn = t
+                columnHasValue = false
+              } else if (next == null || next is Tok.Key || next is Tok.Column || next is Tok.Stop) {
                 addCondition(Condition(t.ref, CondOp.NOT_EMPTY))
               } else {
                 currentColumn = t
@@ -262,8 +268,11 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
           }
         }
         is Tok.Num -> {
+          val following = toks.drop(i + 1).firstOrNull { it !is Tok.Stop }
           if (context == Kw.TOP || context == Kw.BOTTOM) {
             limit = t.text.toIntOrNull()?.coerceIn(1, 10_000)
+          } else if (pendingOp == null && following is Tok.Key && (following.kw == Kw.TOP || following.kw == Kw.BOTTOM)) {
+            limit = t.text.toIntOrNull()?.coerceIn(1, 10_000) // "les 10 plus grands"
           } else {
             numberCondition(t.text)
           }
@@ -306,6 +315,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       i++
     }
     closeColumn()
+    if (folded.any { it in WHO }) columns.firstOrNull { it.field == MeterField.CUSTOMER }?.ref?.let { if (it !in show) show += it }
     pendingNumber?.let { conditions += Condition(lastNumericColumn ?: ColumnRef.ANY, CondOp.EQUALS, it) }
 
     if (duplicate) {
@@ -331,9 +341,17 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
   }
 
   private fun isNextToDuplicateKeyword(toks: List<Tok>, i: Int): Boolean {
-    for (d in listOf(-2, -1, 1, 2)) {
-      val t = toks.getOrNull(i + d)
-      if (t is Tok.Key && t.kw == Kw.DUPLICATE) return true
+    // Two words either side, not counting filler words ("numéro de téléphone").
+    for (dir in listOf(-1, 1)) {
+      var steps = 0
+      var j = i + dir
+      while (j in toks.indices && steps < 2) {
+        val t = toks[j]
+        if (t is Tok.Stop) { j += dir; continue }
+        if (t is Tok.Key && t.kw == Kw.DUPLICATE) return true
+        steps++
+        j += dir
+      }
     }
     return false
   }
@@ -399,6 +417,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
           out += Tok.Num(i, i + 1, MeterText.foldText(raw).filter { it.isDigit() || it == '.' || it == ',' })
         }
         f.any { it.isDigit() } && f.any { it.isLetter() } -> out += Tok.Num(i, i + 1, f) // "A12345", "c-123"
+        NUMBER_WORDS[f] != null && nextToTopWord(folded, i, out) -> out += Tok.Num(i, i + 1, NUMBER_WORDS.getValue(f).toString())
         stem(f) in STOP || f in STOP -> out += Tok.Stop(i, i + 1)
         else -> out += Tok.Word(i, i + 1, raw)
       }
@@ -415,6 +434,14 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
     return out
   }
 
+  /** A number written in words counts as a number only beside "top"/"biggest"/"plus grands" ("أكبر عشرة", "les dix plus grands"). */
+  private fun nextToTopWord(folded: List<String>, i: Int, out: List<Tok>): Boolean {
+    val before = out.lastOrNull()
+    if (before is Tok.Key && (before.kw == Kw.TOP || before.kw == Kw.BOTTOM)) return true
+    val after = matchKeyword(folded, i + 1)
+    return after != null && (after.first == Kw.TOP || after.first == Kw.BOTTOM)
+  }
+
   private fun matchKeyword(folded: List<String>, i: Int): Pair<Kw, Int>? {
     var best: Pair<Kw, Int>? = null
     for ((phrase, kw) in KEYWORDS) {
@@ -422,7 +449,8 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       var ok = true
       for (k in phrase.indices) {
         val token = folded[i + k]
-        if (token != phrase[k] && stripConjunction(token) != phrase[k]) { ok = false; break }
+        if (token != phrase[k] && stripConjunction(token) != phrase[k] && !(token.startsWith("ال") && stem(token) == phrase[k]) &&
+          !(phrase.size == 1 && correct(token) == phrase[k])) { ok = false; break }
       }
       if (ok && (best == null || phrase.size > best.second)) best = kw to phrase.size
     }
@@ -435,7 +463,8 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       if (i + p.tokens.size > folded.size) continue
       var ok = true
       for (k in p.tokens.indices) {
-        if (stem(folded[i + k]) != p.tokens[k]) { ok = false; break }
+        val t = stem(folded[i + k])
+        if (t != p.tokens[k] && !(p.tokens.size == 1 && correct(t) == p.tokens[k])) { ok = false; break }
       }
       if (ok && (best == null || p.tokens.size > best.second)) best = p to p.tokens.size
     }
@@ -467,11 +496,22 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       val numeric = column.numericShare >= 0.8
       for (w in words) out += Phrase(w.split(' ').map { stem(MeterText.key(it)) }, column.ref, numeric)
     }
+    // Everyday words for columns without a fixed field (consumption, index, amount, date, leak...), found by the file's own title.
+    for (c in columns) {
+      if (c.field != null) continue
+      val numeric = c.numericShare >= 0.8
+      val title = MeterText.tokens(c.name).map(::stem)
+      for (group in Lexicon.CONCEPTS) {
+        val words = group.map { w -> MeterText.tokens(w).map(::stem).filter { it.isNotEmpty() } }.filter { it.isNotEmpty() }
+        val named = words.any { w -> (0..title.size - w.size).any { s -> title.subList(s, s + w.size) == w } }
+        if (named) for (w in words) out += Phrase(w, c.ref, numeric)
+      }
+    }
     return out.distinctBy { it.tokens to it.ref }
   }
 
   companion object {
-    private val ELISION = Regex("(?<![\\p{L}\\p{N}])[lLdD]['’](?=\\p{L})")
+    private val ELISION = Regex("(?<![\\p{L}\\p{N}])[lLdDnN]['’](?=[\\p{L}\\p{N}])")
 
     /** Light Arabic stemming: article and attached prepositions off the front, plural and feminine endings off the back. */
     fun stem(token: String): String {
@@ -495,7 +535,7 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       .map { stem(k(it)) }.toSet()
 
     /** Everyday words for the recognised fields (stemmed when matched). */
-    private val FIELD_WORDS: Map<MeterField, List<String>> = mapOf(
+    private val FIELD_WORDS: Map<MeterField, List<String>> = mergeFieldWords(mapOf(
       MeterField.METER to listOf("عداد", "عدادات", "رقم العداد", "كونتور", "compteur", "compteurs", "meter", "meters"),
       MeterField.CONTRACT to listOf("عقد", "عقود", "رقم العقد", "اشتراك", "contrat", "contrats", "contract", "police"),
       MeterField.CUSTOMER to listOf(
@@ -507,7 +547,10 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       MeterField.ADDRESS to listOf("عنوان", "adresse", "address", "زنقة", "شارع"),
       MeterField.REGION to listOf("حي", "احياء", "منطقة", "مناطق", "مدينة", "قطاع", "جماعة", "secteur", "quartier", "commune", "communes", "zone", "ville", "region"),
       MeterField.METER_TYPE to listOf("نوع", "صنف", "type", "calibre", "عيار"),
-    )
+    ))
+
+    private fun mergeFieldWords(base: Map<MeterField, List<String>>): Map<MeterField, List<String>> =
+      (base.keys + Lexicon.FIELD_WORDS.keys).associateWith { f -> (base[f].orEmpty() + Lexicon.FIELD_WORDS[f].orEmpty()).distinct() }
 
     private val KEYWORDS: List<Pair<List<String>, Kw>> = listOf(
       "كم" to Kw.COUNT, "شحال" to Kw.COUNT, "عدد" to Kw.COUNT, "count" to Kw.COUNT, "combien" to Kw.COUNT, "how many" to Kw.COUNT,
@@ -551,7 +594,11 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       "بغيت" to Kw.ASK, "اريد" to Kw.ASK, "جيب" to Kw.ASK, "quel est" to Kw.ASK, "quelle est" to Kw.ASK, "what is" to Kw.ASK,
       "show" to Kw.ASK, "donne moi" to Kw.ASK, "affiche" to Kw.ASK, "ابحث عن" to Kw.ASK,
       "في" to Kw.IN, "ف" to Kw.IN, "dans" to Kw.IN, "in" to Kw.IN,
-    ).map { (phrase, kw) -> phrase.split(' ').map { k(it) } to kw }
+    ).map { (phrase, kw) -> phrase.split(' ').map { k(it) } to kw } +
+      Lexicon.KEYWORDS.flatMap { (name, phrases) ->
+        val kw = Kw.valueOf(name)
+        phrases.map { phrase -> phrase.split(' ').map { k(it) }.filter { it.isNotEmpty() } to kw }.filter { it.first.isNotEmpty() }
+      }
 
     /** Words that carry no condition: question words, "records", "the", connectives. */
     private val STOP: Set<String> = listOf(
@@ -561,6 +608,51 @@ class QuestionParser(private val columns: List<ColumnInfo>) {
       "les", "des", "de", "du", "un", "une", "et", "and", "is", "are", "all", "tous", "toutes", "liste", "list", "records", "rows",
       "lignes", "nombre", "number", "ذات", "ذو",
       "فقط", "بس", "seulement", "uniquement", "only", "just", "juste",
-    ).map { stem(k(it)) }.toSet() + setOf("و")
+    ).map { stem(k(it)) }.toSet() + setOf("و") +
+      Lexicon.STOP.map { stem(k(it)) }.filter { it.isNotEmpty() }.toSet()
+
+    private val WHO: Set<String> = Lexicon.WHO_WORDS
+
+    private val NUMBER_WORDS: Map<String, Int> = Lexicon.NUMBER_WORDS.mapKeys { k(it.key) }
+
+    /** Latin-script words a typo may be corrected to (single words only, 5 letters or more). */
+    private val FUZZY_TARGETS: Set<String> by lazy {
+      val out = HashSet<String>()
+      fun add(w: String) { if (w.length >= 5 && w.all { it in 'a'..'z' }) out += w }
+      Lexicon.KEYWORDS.values.flatten().forEach { p -> if (!p.contains(' ')) add(k(p)) }
+      Lexicon.FIELD_WORDS.values.flatten().forEach { p -> if (!p.contains(' ')) add(k(p)) }
+      FIELD_WORDS.values.flatten().forEach { p -> if (!p.contains(' ')) add(k(p)) }
+      Lexicon.CONCEPTS.flatten().forEach { p -> if (!p.contains(' ')) add(k(p)) }
+      out
+    }
+
+    private fun edits(a: String, b: String, max: Int): Int {
+      if (kotlin.math.abs(a.length - b.length) > max) return max + 1
+      var prev = IntArray(b.length + 1) { it }
+      for (i in 1..a.length) {
+        val cur = IntArray(b.length + 1)
+        cur[0] = i
+        for (j in 1..b.length) {
+          val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+          cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+        }
+        prev = cur
+      }
+      return prev[b.length]
+    }
+
+    /** A typo of [target]: same first letter, one edit (two for long words), Latin letters only. */
+    private fun typoOf(token: String, target: String): Boolean {
+      if (token == target || token.length < 5 || target.length < 5) return false
+      if (token[0] != target[0] || !token.all { it in 'a'..'z' } || !target.all { it in 'a'..'z' }) return false
+      return edits(token, target, if (target.length >= 9) 2 else 1) <= (if (target.length >= 9) 2 else 1)
+    }
+
+    /** The word [token] is a typo of, or itself. */
+    fun correct(token: String): String {
+      if (token.length < 5 || !token.all { it in 'a'..'z' }) return token
+      if (token in FUZZY_TARGETS) return token
+      return FUZZY_TARGETS.firstOrNull { typoOf(token, it) } ?: token
+    }
   }
 }
