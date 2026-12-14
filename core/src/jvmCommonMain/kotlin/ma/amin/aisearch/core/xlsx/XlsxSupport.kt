@@ -31,7 +31,8 @@ fun localName(qualified: String): String = qualified.substringAfter(':')
 fun XmlPullParser.relId(): String? {
   for (i in 0 until attributeCount) {
     val n = getAttributeName(i)
-    if (n.contains(':') && localName(n) == "id") return getAttributeValue(i)
+    // Android's parser processes namespaces (the name is "id", the prefix apart); a plain one gives "r:id".
+    if (localName(n) == "id" && (n.contains(':') || !getAttributePrefix(i).isNullOrEmpty())) return getAttributeValue(i)
   }
   return null
 }

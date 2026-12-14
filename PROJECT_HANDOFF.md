@@ -106,6 +106,8 @@
 * `ImageTable.kt`: a photographed table is rebuilt from word positions when a header names a contract or meter column. The OCR reads Latin script only.
 * `ZImageFlowTest`: photo button -> real ML Kit -> lookup -> preview, table photo, no-number photo, attached file -> saved .xlsx. Only the system
   picker screens are replaced. CI job logs are readable with `curl https://api.github.com/repos/<repo>/actions/jobs/<id>/logs` (screenshots in base64).
+* Fixed (older bug, found by that test): on Android the XML parser processes namespaces, so `r:id` was not read: saving Excel from the
+  chat card always failed, and imported workbooks got sheet names "Sheet1…". Files imported before keep those names until re-imported.
 * Not tested: real camera photos (tilt, shadows, small print), the Galaxy A06, handwriting.
 
 ## Next

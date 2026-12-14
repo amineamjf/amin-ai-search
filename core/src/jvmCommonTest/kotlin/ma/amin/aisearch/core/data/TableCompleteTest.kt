@@ -107,6 +107,10 @@ class TableCompleteTest {
     val file = File(dir, "out.xlsx")
     file.outputStream().use { ReportXlsx.write(result.sheets, it) }
     ReportXlsx.verify(file, result.sheets, ma.amin.aisearch.core.xlsx.ZipFixtures.parser)
+    // and with a parser that processes namespaces, as Android's does
+    ReportXlsx.verify(file, result.sheets) {
+      ma.amin.aisearch.core.xlsx.ZipFixtures.parser().apply { setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES, true) }
+    }
   }
 
   private fun words(vararg line: Pair<String, Float>, y: Float) = line.map { (t, x) -> OcrWord(t, x, y, x + t.length * 14f, y + 30f) }
