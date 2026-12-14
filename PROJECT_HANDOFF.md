@@ -118,6 +118,11 @@
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 
+### Direct update audit (2026-12-14, branch fix/no-preview)
+* Owner's rule: no separate Preview identity. The preview build and `-PaminPreview` were removed.
+* All 54 CI build logs that print a certificate show a different one; none equals `docs/signing-cert.sha256`. No signing key or secrets change was made.
+* Open: does the owner hold the `.jks` whose certificate is `docs/signing-cert.sha256`? If not, the installed app cannot be updated in place.
+
 ## Open user actions
 * Create the 4 signing secrets (docs/SIGNING.md); first fixed-key APK needs Tools → Backup, uninstall, install, Restore.
 * Enable branch protection on `main` manually (the API refused). `main` was never touched (`04c6133`).
