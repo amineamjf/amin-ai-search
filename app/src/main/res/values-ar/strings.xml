@@ -14,6 +14,8 @@
   <string name="example_2">كم عدد العدادات في كل حي</string>
   <string name="example_3">اعرض العدادات المكررة</string>
   <string name="example_4">الاستهلاك أكبر من 500</string>
+  <string name="photo_read">قراءة الأرقام من الصور</string>
+  <string name="photo_label">صورة فاتورة أو عداد</string>
   <string name="send">إرسال</string>
   <string name="understood">فهمت الشروط التالية:</string>
   <string name="remove">إزالة</string>

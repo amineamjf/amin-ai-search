@@ -65,6 +65,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.sqlite.bundled)
+  implementation(libs.mlkit.text)
 
   // On-device tests only (emulator job in CI); nothing here goes into the released APK.
   androidTestImplementation(platform(libs.androidx.compose.bom))

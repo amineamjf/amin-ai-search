@@ -14,6 +14,8 @@
   <string name="example_2">How many meters in each district</string>
   <string name="example_3">Show duplicated meters</string>
   <string name="example_4">Consumption greater than 500</string>
+  <string name="photo_read">Read numbers from photos</string>
+  <string name="photo_label">Photo of a bill or meter</string>
   <string name="send">Send</string>
   <string name="understood">I understood:</string>
   <string name="remove">Remove</string>

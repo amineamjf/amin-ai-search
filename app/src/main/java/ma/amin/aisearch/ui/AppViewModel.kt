@@ -19,6 +19,7 @@ import ma.amin.aisearch.core.data.CondOp
 import ma.amin.aisearch.core.data.Condition
 import ma.amin.aisearch.core.data.DuplicateResult
 import ma.amin.aisearch.core.data.ExportInterpreter
+import ma.amin.aisearch.core.data.ExportColumn
 import ma.amin.aisearch.core.data.ExportSpec
 import ma.amin.aisearch.core.data.ExportView
 import ma.amin.aisearch.core.data.MeterCompareReport
@@ -233,6 +234,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       try {
         val answer = repository.ask(q, _state.value.selected)
         updateChat(id) { it.copy(answer = answer, loading = false, verdicts = verdictsOf(answer)) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateChat(id) { it.copy(loading = false, failed = true) }
+      }
+    }
+  }
+
+  /** Photos of bills or meters: the numbers read on them are looked up in the database like an attached numbers file. */
+  fun readImages(uris: List<Uri>, label: String) {
+    if (uris.isEmpty()) return
+    val id = ++chatId
+    _state.update { it.copy(chat = it.chat + ChatEntry(id, label)) }
+    viewModelScope.launch {
+      try {
+        val rows = repository.readImageNumbers(uris)
+        if (rows.size < 2) {
+          updateChat(id) { it.copy(loading = false, failed = true) }
+          return@launch
+        }
+        val spec = ExportSpec(kind = "match_attached_file", key = ExportColumn.METER)
+        attachedRows = rows
+        lastExport = spec
+        exportHistory.clear()
+        startExport(id, spec, undone = false)
       } catch (c: CancellationException) {
         throw c
       } catch (t: Throwable) {

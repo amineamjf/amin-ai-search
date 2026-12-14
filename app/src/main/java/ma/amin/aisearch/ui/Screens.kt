@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
@@ -196,7 +197,12 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
         MapButton(vm)
       }
     }
+    val photoLabel = stringResource(R.string.photo_label)
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> vm.readImages(uris, photoLabel) }
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+      IconButton(onClick = { photos.launch("image/*") }, enabled = state.imports.isNotEmpty()) {
+        Icon(Icons.Rounded.PhotoCamera, contentDescription = stringResource(R.string.photo_read), tint = MaterialTheme.colorScheme.primary)
+      }
       OutlinedTextField(
         value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
         placeholder = { Text(stringResource(R.string.ask_hint)) }, maxLines = 3,

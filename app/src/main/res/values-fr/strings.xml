@@ -14,6 +14,8 @@
   <string name="example_2">Combien de compteurs par commune</string>
   <string name="example_3">Afficher les compteurs en double</string>
   <string name="example_4">Consommation supérieure à 500</string>
+  <string name="photo_read">Lire les numéros sur des photos</string>
+  <string name="photo_label">Photo d\'une facture ou d\'un compteur</string>
   <string name="send">Envoyer</string>
   <string name="understood">J\'ai compris :</string>
   <string name="remove">Retirer</string>
