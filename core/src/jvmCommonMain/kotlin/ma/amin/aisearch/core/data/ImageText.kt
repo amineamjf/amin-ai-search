@@ -35,10 +35,10 @@ object ImageText {
   fun asTable(candidates: List<String>): List<List<String>> = listOf(listOf("N° lu sur l'image")) + candidates.map { listOf(it) }
 
   private fun repair(token: String): String {
-    val digits = token.count { it in '0'..'9' }
-    // Only a mostly numeric token is repaired ("0O12345" -> "0012345"); a meter like 4S2A181458802 keeps its letters.
-    if (digits * 4 < token.length * 3) return token.uppercase().takeIf { it.any { c -> c.isLetter() } } ?: token
-    return token.map { LOOKALIKE[it] ?: it }.joinToString("")
+    // Only a token made of digits and look-alike characters only is repaired ("O0l2345" -> "0012345"); a meter like 4S2A181458802
+    // has real letters, so it is kept as read (upper case).
+    val numeric = token.all { it in '0'..'9' || it in LOOKALIKE }
+    return if (numeric) token.map { LOOKALIKE[it] ?: it }.joinToString("") else token.uppercase()
   }
 
   private fun looksLikeDate(t: String) = Regex("^\\d{1,4}[-.]\\d{1,2}[-.]\\d{1,4}$").matches(t)
