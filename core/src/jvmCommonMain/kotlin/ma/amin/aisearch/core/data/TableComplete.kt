@@ -105,7 +105,7 @@ object TableCompleter {
     val present = table.columns.filterNotNull()
     val skipped = ArrayList<ExportColumn>()
     val added = ArrayList<ExportColumn>()
-    for (c in (if (spec.columns.isEmpty()) DEFAULT_ADDED else spec.columns)) {
+    for (c in (if (spec.columns.isEmpty() && !spec.only) DEFAULT_ADDED else spec.columns)) {
       if (c in present || c == ExportColumn.MAPS_LINK) continue
       if (resolve(c)) added += c else if (spec.columns.isNotEmpty()) skipped += c
     }
@@ -119,6 +119,7 @@ object TableCompleter {
     val byMeter = if (meterAt >= 0 && resolve(ExportColumn.METER)) FileMatcher.lookup(engine, store, refs.getValue(ExportColumn.METER), importIds, keys(meterAt)) else emptyMap()
     val byContract = if (contractAt >= 0 && resolve(ExportColumn.CONTRACT)) FileMatcher.lookup(engine, store, refs.getValue(ExportColumn.CONTRACT), importIds, keys(contractAt)) else emptyMap()
 
+    val extra = AttachmentRequest.extraHeaders(spec, plan.headers, (present + added).mapNotNull { refs[it] })
     var matched = 0
     var verify = 0
     var notFound = 0
@@ -146,7 +147,7 @@ object TableCompleter {
       // the meter written on the line is not the one that led to the record
       val onlyByContract = fromMeter.isEmpty() && fromContract.isNotEmpty() && meter.isNotEmpty()
 
-      val cells = MutableList(width + added.size) { "" }
+      val cells = MutableList(width + added.size + extra.size) { "" }
       val fills = HashMap<Int, String>()
       for (c in 0 until width) cells[c] = cell(row, c)
       val tone: Int
@@ -176,6 +177,10 @@ object TableCompleter {
           }
         }
       }
+      if (record != null) for ((j, header) in extra.withIndex()) {
+        val value = engine.valueIn(record, ColumnRef.named(header)).orEmpty()
+        if (value.isNotEmpty()) { cells[width + added.size + j] = value; fills[width + added.size + j] = ReportColors.COMPLETED; completed++ }
+      }
       val line = ReportRow(
         cells + notes.joinToString(" - "),
         fill = when (tone) { 1 -> ReportColors.VERIFY; 2 -> ReportColors.PROBLEM; else -> null },
@@ -191,13 +196,13 @@ object TableCompleter {
     val columns = table.labels.mapIndexed { i, label ->
       val c = table.columns[i]
       if (c == null) ReportColumn(label, ColKind.TEXT, 18, false) else ReportColumn(label, ExportLook.kind(c), ExportLook.width(c), ExportLook.centered(c))
-    } + added.map(ExportLook::column) + ExportLook.OBSERVATION
+    } + added.map(ExportLook::column) + extra.map { ReportColumn(ColumnView.current.show(it), ColKind.TEXT, 18, false) } + ExportLook.OBSERVATION
     val title = "Tableau complete - ${rows.size} lignes : $completed cases remplies, $differences differences"
     val result = ExportResult(
       spec = spec, fileBase = "Tableau_complete", title = title, sheets = listOf(ReportSheet("Tableau", title, columns, rows.size, rows.asSequence())),
       rowCount = rows.size, selectedRows = table.data.size, previewHeader = columns.map { it.label }, previewRows = rows.take(6).map { it.cells },
       counts = FileMatchCounts(table.data.size, rows.size, matched, verify, notFound, duplicates, completed, differences), skippedColumns = skipped,
-      editable = List(width) { it } + List(added.size + 1) { null },
+      editable = List(width) { it } + List(added.size + extra.size + 1) { null },
     )
     return ExportOutcome.Ready(result)
   }

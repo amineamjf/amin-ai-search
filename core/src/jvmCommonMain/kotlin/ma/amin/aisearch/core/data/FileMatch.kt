@@ -83,7 +83,7 @@ object FileMatcher {
     val rest = keys.filter { it !in byMeter && it.length >= 6 && it.all { c -> c in '0'..'9' } }
     val byContract = if (contractRef != null && rest.isNotEmpty()) lookup(engine, store, contractRef, importIds, rest) else emptyMap()
 
-    val requested = (spec.columns.filter { it != ExportColumn.METER && it != ExportColumn.MAPS_LINK }.ifEmpty { listOf(ExportColumn.CONTRACT, ExportColumn.CUSTOMER, ExportColumn.COMMUNE) })
+    val requested = (spec.columns.filter { it != ExportColumn.METER && it != ExportColumn.MAPS_LINK }.ifEmpty { if (spec.only) emptyList() else listOf(ExportColumn.CONTRACT, ExportColumn.CUSTOMER, ExportColumn.COMMUNE) })
     val refs = LinkedHashMap<ExportColumn, ColumnRef>()
     val shown = ArrayList<ExportColumn>()
     val skipped = ArrayList<ExportColumn>()
@@ -91,7 +91,9 @@ object FileMatcher {
       val r = ExportPlanner.resolve(c, plan.headers)
       if (r == null) skipped += c else { refs[c] = r; shown += c }
     }
-    if (shown.isEmpty()) return ExportOutcome.MissingColumns(requested, plan.headers.take(6))
+    val extra = AttachmentRequest.extraHeaders(spec, plan.headers, refs.values + meterRef)
+    if (shown.isEmpty() && extra.isEmpty()) return ExportOutcome.MissingColumns(requested, plan.headers.take(6))
+    val blanks = List(shown.size + extra.size) { "" }
 
     class Line(val cells: List<String>, val tone: Int, val note: String, var source: Int = -1) // tone 0 ok, 1 verify, 2 not found
 
@@ -106,7 +108,7 @@ object FileMatcher {
       val line: Line
       if (k.isEmpty()) {
         notFound++
-        line = Line(listOf(value) + shown.map { "" }, 2, "Valeur vide dans le fichier")
+        line = Line(listOf(value) + blanks, 2, "Valeur vide dans le fichier")
       } else {
         val dupOf = seen[k]
         if (dupOf == null) seen[k] = i + 1 else duplicates++
@@ -117,9 +119,10 @@ object FileMatcher {
         if (records == null) {
           notFound++
           val reason = if (k.length in 3..5 && k.all { it in '0'..'9' }) "Numero court (police): la commune est necessaire pour le chercher" else "Introuvable dans la base"
-          line = Line(listOf(value) + shown.map { "" }, 2, listOf(reason, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
+          line = Line(listOf(value) + blanks, 2, listOf(reason, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
         } else {
           val cells = shown.map { c -> records.map { ExportRunner.valueOf(engine, refs, it, c) }.filter { it.isNotEmpty() }.distinct().joinToString(" | ") }
+          val more = extra.map { h -> records.map { engine.valueIn(it, ColumnRef.named(h)).orEmpty() }.filter { it.isNotEmpty() }.distinct().joinToString(" | ") }
           val tone: Int
           val note: String
           when {
@@ -127,7 +130,7 @@ object FileMatcher {
             viaContract != null -> { verify++; tone = 1; note = "A verifier: trouve comme numero de contrat, pas comme compteur" }
             else -> { matched++; tone = 0; note = "" }
           }
-          line = Line(listOf(value) + cells, tone, listOf(note, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
+          line = Line(listOf(value) + cells + more, tone, listOf(note, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
         }
       }
       line.source = entries[i].index
@@ -148,7 +151,7 @@ object FileMatcher {
       )
     }
     val counts = FileMatchCounts(source = data.size, output = rows.size, matched = matched, toVerify = verify, notFound = notFound, duplicates = duplicates)
-    val columns = listOf(ReportColumn("N° Compteur (fichier)", ColKind.TEXT, 24, true)) + shown.map(ExportLook::column) + ExportLook.OBSERVATION
+    val columns = listOf(ReportColumn("N° Compteur (fichier)", ColKind.TEXT, 24, true)) + shown.map(ExportLook::column) + extra.map { ReportColumn(ColumnView.current.show(it), ColKind.TEXT, 18, false) } + ExportLook.OBSERVATION
     val title = "Recherche des compteurs - ${data.size} lignes : $matched trouves, $verify a verifier, $notFound introuvables"
     val sheet = ReportSheet("Compteurs", title, columns, rows.size, rows.asSequence())
     val result = ExportResult(

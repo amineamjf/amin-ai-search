@@ -46,6 +46,9 @@ data class ExportSpec(
   val correct: Boolean = false,
   /** Cells the person typed by hand (line of the attached table to column): correcting never replaces them. */
   val keep: Set<Pair<Int, Int>> = emptySet(),
+  /** For an attached file: database columns named or ticked by their own header, and "every column". */
+  val headers: List<String> = emptyList(),
+  val allColumns: Boolean = false,
 )
 
 /**
@@ -182,6 +185,11 @@ object ExportInterpreter {
     }
     return out
   }
+
+  /** The columns named in a text, in order. */
+  fun columnsIn(text: String): List<ExportColumn> = MeterText.tokens(text).flatMap { t ->
+    if (inSet(t, COORDS)) listOf(ExportColumn.LATITUDE, ExportColumn.LONGITUDE) else listOfNotNull(colOf(t))
+  }.distinct()
 
   /** "undo" / "annule" / "rajje3 kif kan": put the last export back as it was before the last change. */
   fun isUndo(text: String): Boolean {

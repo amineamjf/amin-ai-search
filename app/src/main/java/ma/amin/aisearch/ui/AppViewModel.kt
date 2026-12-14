@@ -5,6 +5,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import ma.amin.aisearch.core.data.AttachmentRequest
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import ma.amin.aisearch.AminApp
 import ma.amin.aisearch.R
 import ma.amin.aisearch.core.data.Gps
@@ -218,8 +221,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     if (q.isEmpty()) return
     val id = ++chatId
     _state.update { it.copy(chat = it.chat + ChatEntry(id, q)) }
-    // "annule" / "rajje3 kif kan": the last export goes back to how it was before the last change
+    // "all the information", "only the name" right after a file change what that file returns.
+    val file = lastExport?.takeIf { attachedRows != null && it.kind != "export" }
+    if (file == null) {
+      answerText(id, q)
+      return
+    }
+    viewModelScope.launch {
+      val refined = runCatching {
+        AttachmentRequest.followUp(q, repository.headers(), ma.amin.aisearch.core.data.ColumnView.current, file)
+      }.getOrNull()
+      if (refined == null) {
+        answerText(id, q)
+      } else {
+        lastExport = refined
+        exportHistory.addLast(file)
+        startExport(id, refined, undone = false)
+      }
+    }
+  }
+
+  private fun answerText(id: Long, q: String) {
     val current = lastExport
+    // "annule" / "rajje3 kif kan": the last export goes back to how it was before the last change
     if (current != null && exportHistory.isNotEmpty() && ExportInterpreter.isUndo(q)) {
       val back = exportHistory.removeLast()
       lastExport = back
@@ -249,20 +273,50 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  /** Photos of bills, meters or tables: a table is completed from the database, loose numbers are looked up like a numbers file. */
-  fun readImages(uris: List<Uri>, label: String) {
+  /** A file or photo waiting for the person to write what they want, and the columns they ticked for it. */
+  data class Attachment(val uri: Uri, val photo: Boolean)
+
+  val pending = androidx.compose.runtime.mutableStateListOf<Attachment>()
+  var pickedColumns by androidx.compose.runtime.mutableStateOf<List<ColumnRef>>(emptyList())
+
+  fun attachPhotos(uris: List<Uri>) {
     if (uris.isEmpty()) return
-    fromFile(label, R.string.photo_nothing) {
-      val read = repository.readImages(uris)
-      val kind = if (read.isTable) "complete_attached_file" else "match_attached_file"
-      read.rows.takeIf { it.size > 1 }?.let { it to ExportSpec(kind = kind, intent = null, key = ExportColumn.METER.takeUnless { read.isTable }) }
-    }
+    pending.removeAll { !it.photo || it.uri in uris }
+    pending.addAll(uris.map { Attachment(it, true) })
   }
 
-  /** An Excel or CSV table the person picked: completed from the database, previewed, then saved if they want. */
-  fun completeFile(uri: Uri, label: String) {
-    fromFile(label, R.string.table_nothing) {
-      repository.readTable(uri).takeIf { it.isNotEmpty() }?.let { it to ExportSpec(kind = "complete_attached_file", intent = null) }
+  /** One table at a time: it replaces what was waiting. */
+  fun attachTable(uri: Uri) {
+    pending.clear()
+    pending.add(Attachment(uri, false))
+  }
+
+  fun clearPending() {
+    pending.clear()
+    pickedColumns = emptyList()
+  }
+
+  /** Sends the waiting file with what was written and ticked: photos are read, a table is completed, numbers are looked up. */
+  fun sendAttachment(text: String, fileLabel: String) {
+    val files = pending.toList()
+    if (files.isEmpty()) return
+    val picked = pickedColumns.mapNotNull { ref -> _state.value.columns.firstOrNull { it.ref == ref }?.name }
+    clearPending()
+    val label = if (text.isBlank()) fileLabel else "${text.trim()}\n($fileLabel)"
+    val photos = files.filter { it.photo }.map { it.uri }
+    fromFile(label, if (photos.isEmpty()) R.string.table_nothing else R.string.photo_nothing) {
+      val rows: List<List<String>>
+      val isTable: Boolean
+      if (photos.isEmpty()) {
+        rows = repository.readTable(files.first().uri)
+        isTable = true
+      } else {
+        val read = repository.readImages(photos)
+        rows = read.rows.takeIf { it.size > 1 }.orEmpty()
+        isTable = read.isTable
+      }
+      if (rows.isEmpty()) null
+      else rows to AttachmentRequest.spec(text, picked, repository.headers(), ma.amin.aisearch.core.data.ColumnView.current, isTable)
     }
   }
 

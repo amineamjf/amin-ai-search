@@ -307,4 +307,7 @@
   <string name="position_saved">تم الحفظ. أعد البحث لرؤيته.</string>
   <string name="position_refused">لم يُحفظ: لا يوجد رقم عقد ولا رقم عداد.</string>
   <string name="nearby_closest">لا يوجد عداد ضمن %1$d م. هذه هي الأقرب.</string>
+  <string name="attach_hint">اكتب ما تريد، أو اختر الأعمدة، ثم اضغط إرسال.</string>
+  <string name="attach_columns">الأعمدة المطلوبة</string>
+  <string name="attach_remove">إزالة الملف</string>
 </resources>

@@ -307,4 +307,7 @@
   <string name="position_saved">Enregistré. Relancez la recherche pour le voir.</string>
   <string name="position_refused">Non enregistré : ni numéro de contrat ni de compteur.</string>
   <string name="nearby_closest">Aucun compteur à moins de %1$d m. Voici les plus proches.</string>
+  <string name="attach_hint">Écrivez ce que vous voulez, ou choisissez les colonnes, puis envoyez.</string>
+  <string name="attach_columns">Colonnes voulues</string>
+  <string name="attach_remove">Retirer le fichier</string>
 </resources>

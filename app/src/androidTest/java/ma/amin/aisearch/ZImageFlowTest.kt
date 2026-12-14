@@ -85,6 +85,13 @@ class ZImageFlowTest {
     compose.waitUntil(10_000) { monitor.hits > 0 }
     assertEquals(1, monitor.hits)
     instrumentation.removeMonitor(monitor)
+    send()
+  }
+
+  /** The attached file waits for the person: sending it starts the work. */
+  private fun send() {
+    compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("pending_file")).fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithContentDescription(text(R.string.send)).performClick()
   }
 
   private fun waitFor(value: String) {
@@ -164,6 +171,7 @@ class ZImageFlowTest {
     answer(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply { addDataType("*/*") }, Uri.fromFile(table)) {
       compose.onNodeWithContentDescription(text(R.string.table_attach)).performClick()
     }
+    send()
     waitFor("Tableau complete - 3 lignes")
     waitFor(text(R.string.export_counts, 3, 3, 2, 0, 1, 0))
     picture("attached")
@@ -192,6 +200,7 @@ class ZImageFlowTest {
     instrumentation.addMonitor(camera)
     compose.onNodeWithContentDescription(text(R.string.photo_read)).performClick()
     compose.onNodeWithText(text(R.string.photo_take)).performClick()
+    send()
     waitFor(text(R.string.export_counts, 2, 2, 1, 0, 1, 0))
     instrumentation.removeMonitor(camera)
     compose.onNode(hasText(text(R.string.review_open, 2))).performScrollTo().performClick()

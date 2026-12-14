@@ -310,4 +310,7 @@
   <string name="position_saved">Saved. Search again to see it.</string>
   <string name="position_refused">Not saved: this record has no contract or meter number.</string>
   <string name="nearby_closest">No meter within %1$d m. These are the closest ones.</string>
+  <string name="attach_hint">Write what you want, or choose the columns, then send.</string>
+  <string name="attach_columns">Wanted columns</string>
+  <string name="attach_remove">Remove file</string>
 </resources>

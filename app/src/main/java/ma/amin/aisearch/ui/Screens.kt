@@ -195,9 +195,16 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
   var text by rememberSaveable { mutableStateOf("") }
   val list = rememberLazyListState()
   LaunchedEffect(state.chat.size) { if (state.chat.isNotEmpty()) list.animateScrollToItem(state.chat.lastIndex) }
+  val photoLabel = stringResource(R.string.photo_label)
+  val tableLabel = stringResource(R.string.table_label)
+  var choosing by remember { mutableStateOf(false) }
   fun send() {
-    if (text.isBlank()) return
-    vm.ask(text)
+    if (vm.pending.isNotEmpty()) {
+      vm.sendAttachment(text, if (vm.pending.first().photo) photoLabel else tableLabel)
+    } else {
+      if (text.isBlank()) return
+      vm.ask(text)
+    }
     text = ""
   }
   Column(Modifier.fillMaxSize()) {
@@ -227,22 +234,42 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
         MapButton(vm)
       }
     }
-    val photoLabel = stringResource(R.string.photo_label)
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> vm.readImages(uris, photoLabel) }
-    val tableLabel = stringResource(R.string.table_label)
-    val tables = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.completeFile(uri, tableLabel) }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> vm.attachPhotos(uris) }
+    val tables = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.attachTable(uri) }
+    if (vm.pending.isNotEmpty()) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("pending_file")) {
+        val first = vm.pending.first()
+        Text(
+          "📎 " + (if (first.photo) "$photoLabel (${vm.pending.size})" else tableLabel),
+          style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        )
+        Text(stringResource(R.string.attach_hint), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TextButton(onClick = { choosing = true }) {
+            Text(stringResource(R.string.attach_columns) + if (vm.pickedColumns.isEmpty()) "" else " (${vm.pickedColumns.size})")
+          }
+          TextButton(onClick = { vm.clearPending() }) { Text(stringResource(R.string.attach_remove)) }
+        }
+      }
+    }
+    if (choosing) {
+      ColumnsDialog(
+        state.columns, vm.pickedColumns, stringResource(R.string.attach_columns), stringResource(R.string.apply),
+        onDismiss = { choosing = false }, allowNone = true,
+      ) { vm.pickedColumns = it; choosing = false }
+    }
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
       IconButton(onClick = { tables.launch(arrayOf("*/*")) }, enabled = state.imports.isNotEmpty()) {
         Icon(Icons.Rounded.AttachFile, contentDescription = stringResource(R.string.table_attach), tint = MaterialTheme.colorScheme.primary)
       }
-      PhotoButton(enabled = state.imports.isNotEmpty(), onChoose = { photos.launch("image/*") }, onTaken = { vm.readImages(listOf(it), photoLabel) })
+      PhotoButton(enabled = state.imports.isNotEmpty(), onChoose = { photos.launch("image/*") }, onTaken = { vm.attachPhotos(listOf(it)) })
       OutlinedTextField(
         value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
         placeholder = { Text(stringResource(R.string.ask_hint)) }, maxLines = 3,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
         enabled = state.imports.isNotEmpty(),
       )
-      IconButton(onClick = { send() }, enabled = text.isNotBlank()) {
+      IconButton(onClick = { send() }, enabled = text.isNotBlank() || vm.pending.isNotEmpty()) {
         Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = stringResource(R.string.send), tint = MaterialTheme.colorScheme.primary)
       }
     }
