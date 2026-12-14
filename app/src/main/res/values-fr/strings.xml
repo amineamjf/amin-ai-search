@@ -257,4 +257,21 @@
   <string name="skills_prompt_copied">Consigne copiée (titres des colonnes seulement). Collez-la dans Claude ou ChatGPT.</string>
   <string name="skills_paste_empty">Copiez d’abord la réponse de Claude ou ChatGPT.</string>
   <string name="map_list">Liste (%1$d)</string>
+  <string name="export_card_title">Demande d\'export</string>
+  <string name="export_undone">Retour à la version précédente de la demande.</string>
+  <string name="export_rows">%1$d lignes</string>
+  <string name="export_sheets_n">%1$d feuilles</string>
+  <string name="export_selected">%1$d enregistrements sélectionnés</string>
+  <string name="export_save">Enregistrer en %1$s</string>
+  <string name="export_attach">Choisir le fichier des numéros</string>
+  <string name="export_needs_file">Cette demande concerne un fichier. Choisissez-le (Excel ou CSV).</string>
+  <string name="export_missing">Introuvable dans vos fichiers : %1$s. Colonnes les plus proches : %2$s</string>
+  <string name="export_too_many">%1$d feuilles seraient nécessaires, trop pour un téléphone. Choisissez une colonne avec moins de valeurs.</string>
+  <string name="export_no_key">Aucune colonne de numéros de compteur dans ce fichier.</string>
+  <string name="export_empty">Aucun enregistrement ne correspond. Rien à enregistrer.</string>
+  <string name="export_skipped">Ignoré (absent de vos fichiers) : %1$s</string>
+  <string name="export_counts">Fichier : %1$d lignes · résultat : %2$d · trouvés : %3$d · à vérifier : %4$d · introuvables : %5$d · doublons : %6$d</string>
+  <string name="export_truncated">%1$d groupes de plus ne sont pas dans le fichier.</string>
+  <string name="export_saved_rows">Enregistré : %1$d lignes</string>
+  <string name="export_tip">Précisez en écrivant : « maintenant seulement Zirara », « ajoute l\'adresse », « annule ».</string>
 </resources>

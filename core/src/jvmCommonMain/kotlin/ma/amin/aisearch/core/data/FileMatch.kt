@@ -1,0 +1,157 @@
+package ma.amin.aisearch.core.data
+
+/**
+ * Looks up the meter numbers of a file the person attached ("this file has meter numbers, I want the contract, the name and the
+ * commune of each"). One output row per input row, nothing dropped, nothing guessed:
+ *  - exactly one record: matched;
+ *  - several records, or a number found only as a contract number: orange, "to verify", with the reason;
+ *  - none: red, with the reason, and at the end of the file when the person asked for it.
+ * Numbers are never matched approximately; a short police number needs its commune and is reported as not found with that reason.
+ */
+object FileMatcher {
+  class Layout(val keyColumn: Int, val firstDataRow: Int)
+
+  private val METERISH = Regex("[A-Za-z0-9]{5,}")
+
+  /** Finds the column of meter numbers and where the data starts, from a header named like a meter or from the values themselves. */
+  fun layout(rows: List<List<String>>): Layout? {
+    for ((i, row) in rows.take(10).withIndex()) {
+      val c = row.indexOfFirst { h ->
+        val k = MeterText.key(h)
+        k.isNotEmpty() && (MeterField.detect(h) == MeterField.METER || k in setOf("compteur", "ncompteur", "numerocompteur", "meter", "عداد", "رقمالعداد"))
+      }
+      if (c >= 0) return Layout(c, i + 1)
+    }
+    val sample = rows.take(200)
+    val width = sample.maxOfOrNull { it.size } ?: return null
+    fun meterish(v: String) = METERISH.matches(v.trim()) && v.any { it.isDigit() }
+    var best = -1
+    var bestCount = 0
+    for (c in 0 until width) {
+      val n = sample.count { meterish(it.getOrNull(c).orEmpty()) }
+      if (n > bestCount) { best = c; bestCount = n }
+    }
+    val nonBlank = sample.count { r -> r.any { it.isNotBlank() } }
+    if (best < 0 || bestCount * 2 < nonBlank) return null
+    // a first line that is not a meter number is a title or a header
+    val first = rows.firstOrNull()?.getOrNull(best).orEmpty()
+    return Layout(best, if (meterish(first)) 0 else 1)
+  }
+
+  /** Records whose [ref] cell equals one of [keys] (leading zeros and phone formats folded like everywhere else), by the key typed. */
+  private fun lookup(engine: RecordQueryEngine, store: MeterWorkbookStore, ref: ColumnRef, importIds: Set<Long>, keys: Collection<String>): Map<String, List<MeterRowRecord>> {
+    val index = HashMap<String, MutableList<MeterRowRecord>>()
+    for (batch in keys.distinct().chunked(200)) {
+      val ids = engine.ids(RecordFilter(listOf(Condition(ref, CondOp.ANY_OF, values = batch)), importIds))
+      for (r in store.rows(ids)) {
+        val cells = r.cells.filter { it.value.isNotBlank() && matches(it, ref) }
+        for (k in cells.map { MeterText.key(it.value) }.distinct()) {
+          val list = index.getOrPut(k) { ArrayList() }
+          if (list.none { it.rowId == r.rowId }) list += r
+        }
+      }
+    }
+    val out = HashMap<String, List<MeterRowRecord>>()
+    for (k in keys) {
+      val found = MeterText.numberVariants(k).flatMap { index[it].orEmpty() }.distinctBy { it.rowId }
+      if (found.isNotEmpty()) out[k] = found
+    }
+    return out
+  }
+
+  private fun matches(cell: MeterRowCell, ref: ColumnRef): Boolean = when {
+    ref.field != null -> cell.field == ref.field
+    !ref.nameKey.isNullOrEmpty() -> MeterText.key(cell.columnName) == ref.nameKey
+    else -> true
+  }
+
+  fun build(engine: RecordQueryEngine, store: MeterWorkbookStore, plan: ExportPlan, importIds: Set<Long>, attached: List<List<String>>): ExportOutcome {
+    val spec = plan.spec
+    val layout = layout(attached) ?: return ExportOutcome.NoKeyColumn(spec)
+    val meterRef = plan.refs[ExportColumn.METER] ?: ExportPlanner.resolve(ExportColumn.METER, plan.headers)
+      ?: return ExportOutcome.MissingColumns(listOf(ExportColumn.METER), ExportPlanner.nearest(ExportColumn.METER, plan.headers))
+    val contractRef = ExportPlanner.resolve(ExportColumn.CONTRACT, plan.headers)
+
+    // Wholly blank lines are not rows of the file; every other line is one output row.
+    val data = attached.drop(layout.firstDataRow).filter { r -> r.any { it.isNotBlank() } }
+    val values = data.map { it.getOrNull(layout.keyColumn).orEmpty().trim() }
+    val keys = values.map { MeterText.key(it) }.filter { it.isNotEmpty() }
+
+    val byMeter = lookup(engine, store, meterRef, importIds, keys)
+    // A long number that is no meter may be a contract number: reported to verify, never taken for granted.
+    val rest = keys.filter { it !in byMeter && it.length >= 6 && it.all { c -> c in '0'..'9' } }
+    val byContract = if (contractRef != null && rest.isNotEmpty()) lookup(engine, store, contractRef, importIds, rest) else emptyMap()
+
+    val requested = (spec.columns.filter { it != ExportColumn.METER && it != ExportColumn.MAPS_LINK }.ifEmpty { listOf(ExportColumn.CONTRACT, ExportColumn.CUSTOMER, ExportColumn.COMMUNE) })
+    val refs = LinkedHashMap<ExportColumn, ColumnRef>()
+    val shown = ArrayList<ExportColumn>()
+    val skipped = ArrayList<ExportColumn>()
+    for (c in requested) {
+      val r = ExportPlanner.resolve(c, plan.headers)
+      if (r == null) skipped += c else { refs[c] = r; shown += c }
+    }
+    if (shown.isEmpty()) return ExportOutcome.MissingColumns(requested, plan.headers.take(6))
+
+    class Line(val cells: List<String>, val tone: Int, val note: String) // tone 0 ok, 1 verify, 2 not found
+
+    val seen = HashMap<String, Int>()
+    var matched = 0
+    var verify = 0
+    var notFound = 0
+    var duplicates = 0
+    val lines = ArrayList<Line>()
+    for ((i, value) in values.withIndex()) {
+      val k = MeterText.key(value)
+      val line: Line
+      if (k.isEmpty()) {
+        notFound++
+        line = Line(listOf(value) + shown.map { "" }, 2, "Valeur vide dans le fichier")
+      } else {
+        val dupOf = seen[k]
+        if (dupOf == null) seen[k] = i + 1 else duplicates++
+        val dupNote = if (dupOf != null) "Doublon dans le fichier (deja ligne $dupOf)" else ""
+        val found = byMeter[k]
+        val viaContract = if (found == null) byContract[k] else null
+        val records = found ?: viaContract
+        if (records == null) {
+          notFound++
+          val reason = if (k.length in 3..5 && k.all { it in '0'..'9' }) "Numero court (police): la commune est necessaire pour le chercher" else "Introuvable dans la base"
+          line = Line(listOf(value) + shown.map { "" }, 2, listOf(reason, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
+        } else {
+          val cells = shown.map { c -> records.map { ExportRunner.valueOf(engine, refs, it, c) }.filter { it.isNotEmpty() }.distinct().joinToString(" | ") }
+          val tone: Int
+          val note: String
+          when {
+            records.size > 1 -> { verify++; tone = 1; note = "A verifier: ${records.size} candidats dans la base" }
+            viaContract != null -> { verify++; tone = 1; note = "A verifier: trouve comme numero de contrat, pas comme compteur" }
+            else -> { matched++; tone = 0; note = "" }
+          }
+          line = Line(listOf(value) + cells, tone, listOf(note, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
+        }
+      }
+      lines += line
+    }
+    check(lines.size == data.size) { "rows lost while matching" }
+    check(matched + verify + notFound == data.size) { "counts do not add up" }
+
+    val ordered = if (spec.notFoundLastRed) lines.filter { it.tone != 2 } + lines.filter { it.tone == 2 } else lines
+    val rows = ordered.map { l ->
+      val observation = l.cells.size
+      ReportRow(
+        l.cells + l.note,
+        fill = when (l.tone) { 1 -> ReportColors.VERIFY; 2 -> ReportColors.PROBLEM; else -> null },
+        redText = if (l.tone == 2) setOf(observation) else emptySet(),
+        yellow = if (spec.highlightEmpty != null) (0 until l.cells.size).filter { l.cells[it].isEmpty() }.toSet() else emptySet(),
+      )
+    }
+    val counts = FileMatchCounts(source = data.size, output = rows.size, matched = matched, toVerify = verify, notFound = notFound, duplicates = duplicates)
+    val columns = listOf(ReportColumn("N° Compteur (fichier)", ColKind.TEXT, 24, true)) + shown.map(ExportLook::column) + ExportLook.OBSERVATION
+    val title = "Recherche des compteurs - ${data.size} lignes : $matched trouves, $verify a verifier, $notFound introuvables"
+    val sheet = ReportSheet("Compteurs", title, columns, rows.size, rows.asSequence())
+    val result = ExportResult(
+      spec = spec, fileBase = "Correspondance_compteurs", title = title, sheets = listOf(sheet), rowCount = rows.size, selectedRows = data.size,
+      previewHeader = columns.map { it.label }, previewRows = rows.take(6).map { it.cells }, counts = counts, skippedColumns = skipped,
+    )
+    return ExportOutcome.Ready(result)
+  }
+}

@@ -12,6 +12,16 @@ import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
 import ma.amin.aisearch.core.data.ColumnRef
+import ma.amin.aisearch.core.data.ExportOutcome
+import ma.amin.aisearch.core.data.ExportRunner
+import ma.amin.aisearch.core.data.ExportSpec
+import ma.amin.aisearch.core.data.ExportView
+import ma.amin.aisearch.core.data.FileMatchCounts
+import ma.amin.aisearch.core.data.ReportXlsx
+import ma.amin.aisearch.core.data.toView
+import ma.amin.aisearch.core.xlsx.CsvReader
+import ma.amin.aisearch.core.xlsx.StructuredXlsxReader
+import ma.amin.aisearch.core.xlsx.StructuredXlsxRow
 import ma.amin.aisearch.core.data.DuplicateResult
 import ma.amin.aisearch.core.data.MeterCompareReport
 import ma.amin.aisearch.core.data.MeterExport
@@ -63,6 +73,9 @@ enum class ExportFormat(val mime: String, val extension: String) {
   PDF("application/pdf", "pdf"),
   CSV("text/csv", "csv"),
 }
+
+/** What a saved request produced: the rows written and, for a matched file, the counts. */
+data class ExportSaved(val rows: Int, val counts: FileMatchCounts?)
 
 /** What to export: the rows matching [filter] in [sort] order, with [columns] in this order (all columns when empty). */
 data class ExportRequest(
@@ -272,17 +285,90 @@ class AminRepository(private val context: Context) {
     val temp = File.createTempFile("export-", "." + format.extension, context.cacheDir)
     try {
       val count = locked { db -> build(db, temp, format, request, labels, generatedAt) }
-      withContext(Dispatchers.IO) {
-        val out = try {
-          context.contentResolver.openOutputStream(uri, "wt")
-        } catch (e: SecurityException) {
-          throw IOException("no permission to write to the chosen location", e)
-        } catch (e: java.io.FileNotFoundException) {
-          throw IOException("the chosen location cannot be written", e)
-        } ?: throw IOException("the chosen location cannot be opened for writing")
-        out.use { o -> temp.inputStream().use { it.copyTo(o, 1 shl 16) } }
-      }
+      deliver(temp, uri)
       return count
+    } finally {
+      temp.delete()
+    }
+  }
+
+  /** Copies a finished temporary file to the document the person chose. */
+  private suspend fun deliver(temp: File, uri: Uri) = withContext(Dispatchers.IO) {
+    val out = try {
+      context.contentResolver.openOutputStream(uri, "wt")
+    } catch (e: SecurityException) {
+      throw IOException("no permission to write to the chosen location", e)
+    } catch (e: java.io.FileNotFoundException) {
+      throw IOException("the chosen location cannot be written", e)
+    } ?: throw IOException("the chosen location cannot be opened for writing")
+    out.use { o -> temp.inputStream().use { it.copyTo(o, 1 shl 16) } }
+  }
+
+  // ---- Export requests ("export me an Excel with ...") ----
+
+  /** The rows of a file the person attached (its first sheet, or the CSV), as text, for matching its numbers with the database. */
+  suspend fun readTable(uri: Uri): List<List<String>> = withContext(Dispatchers.IO) {
+    val name = displayName(uri)
+    val kind = formatOf(name, context.contentResolver.getType(uri))
+    val temp = File.createTempFile("attached-", "." + kind, context.cacheDir)
+    try {
+      copyToTemp(uri, temp) {}
+      val rows = ArrayList<List<String>>()
+      fun add(r: StructuredXlsxRow) {
+        if (rows.size >= 200_000) return
+        val cells = r.cells
+        val width = (cells.maxOfOrNull { it.columnIndex } ?: -1) + 1
+        val line = MutableList(maxOf(width, cells.size)) { "" }
+        cells.forEachIndexed { pos, c -> line[c.columnIndex.takeIf { it >= 0 } ?: pos] = c.value.trim() }
+        rows += line
+      }
+      if (kind == "csv") {
+        CsvReader.read(temp) { add(it) }
+      } else {
+        var first: String? = null
+        StructuredXlsxReader.read(
+          file = temp, newParser = { Xml.newPullParser() }, maxCells = Int.MAX_VALUE, maxChars = Int.MAX_VALUE, maxTotalChars = Long.MAX_VALUE,
+          collectRows = false, limits = StructuredXlsxReader.Limits.LARGE_IMPORT,
+          onSheet = { sheet, ordinal -> if (ordinal == 0) first = sheet },
+          onRow = { sheet, row -> if (sheet == first) add(row) },
+        )
+      }
+      rows
+    } finally {
+      temp.delete()
+    }
+  }
+
+  /** Runs a request far enough to show its preview. Nothing is written. */
+  suspend fun prepareExport(spec: ExportSpec, importIds: Set<Long>, attached: List<List<String>>?): ExportView = locked { db ->
+    ExportRunner.build(engine(db), MeterWorkbookStore(db), spec, importIds, attached).toView()
+  }
+
+  /**
+   * Writes the request to the document the person chose, in the format the request named (Excel by default, in the report look).
+   * The Excel file is opened again and checked (sheets and rows) before it is handed over.
+   */
+  suspend fun saveExport(uri: Uri, spec: ExportSpec, importIds: Set<Long>, attached: List<List<String>>?, labels: MeterExportLabels, generatedAt: String): ExportSaved {
+    val format = spec.format ?: "xlsx"
+    val temp = File.createTempFile("export-", ".$format", context.cacheDir)
+    try {
+      val saved = locked { db ->
+        val outcome = ExportRunner.build(engine(db), MeterWorkbookStore(db), spec, importIds, attached)
+        val r = (outcome as? ExportOutcome.Ready)?.result ?: throw IOException("the request cannot be run any more")
+        val header = r.plainHeader()
+        temp.outputStream().buffered(1 shl 16).use { out ->
+          when (format) {
+            "csv" -> MeterExport.writeCsvRows(header, r.plainRows(), out)
+            "pdf" -> PdfExporter.write(r.title, header, r.rowCount, r.plainRows(), out, labels, generatedAt, header.size > 8)
+            "docx" -> MeterExport.writeDocxRows(r.title, header, r.rowCount, r.plainRows(), out, labels, generatedAt, header.size > 7)
+            else -> ReportXlsx.write(r.sheets, out)
+          }
+        }
+        if (format == "xlsx") ReportXlsx.verify(temp, r.sheets) { Xml.newPullParser() }
+        ExportSaved(r.rowCount, r.counts)
+      }
+      deliver(temp, uri)
+      return saved
     } finally {
       temp.delete()
     }

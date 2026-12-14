@@ -40,6 +40,8 @@ data class ExportSpec(
   val key: ExportColumn? = null,
   val notFoundLastRed: Boolean = false,
   val reason: Boolean = false,
+  /** "xlsx" (the default), "csv", "pdf" or "docx": only when the person named one. */
+  val format: String? = null,
 )
 
 /**
@@ -59,6 +61,11 @@ object ExportInterpreter {
   private val NEG = setOf("بلا", "بدون", "sans", "without", "bla", "ليس", "ما", "ماعندهمش", "عندهمش", "no", "pas", "حيد", "enleve", "retire", "remove")
   private val FOLLOW_CUES = setOf("دابا", "دبا", "دلوقتي", "maintenant", "now", "زيد", "زيدو", "زيدي", "ajoute", "ajouter", "add", "نفس", "meme", "same", "حيد", "enleve", "retire", "remove")
   private val SORT_CUES = setOf("مرتبين", "مرتبه", "رتب", "رتبهم", "رتبو", "ترتيب", "tries", "triee", "triees", "trie", "trier", "tri", "sorted", "sort", "order", "ordre", "ordonne")
+  private val FORMATS: List<Pair<String, Set<String>>> = listOf(
+    "csv" to setOf("csv"), "pdf" to setOf("pdf"), "docx" to setOf("word", "docx", "doc", "ورد", "وورد"),
+    "xlsx" to setOf("xlsx", "excel", "اكسل", "اكسيل"),
+  )
+  private val UNDO = setOf("annule", "annuler", "undo", "rajje3", "rajja3", "rajae3", "رجع", "رجعو", "رجعها", "تراجع", "الغاء", "الغي", "الغ")
   private val EACH = setOf("كل", "par", "per", "chaque", "each", "every")
   private val COUNT = setOf("شحال", "كم", "combien", "nombre", "عدد", "count", "how", "many", "compte", "comptes", "compter", "calcule")
   private val TOTAL = setOf("مجموع", "total", "totaux", "somme", "sum")
@@ -144,6 +151,23 @@ object ExportInterpreter {
       if (hit != null) { out += hit; i = hit.end } else i++
     }
     return out
+  }
+
+  /** "undo" / "annule" / "rajje3 kif kan": put the last export back as it was before the last change. */
+  fun isUndo(text: String): Boolean {
+    val tok = MeterText.tokens(text)
+    if (tok.isEmpty() || tok.size > 6) return false
+    val kifKan = tok.contains("kif") && tok.contains("kan") || (tok.contains("كيف") && tok.contains("كان"))
+    return tok.any { inSet(it, UNDO) } && (tok.size <= 3 || kifKan || tok.any { it in setOf("annule", "undo", "annuler") })
+  }
+
+  private fun formatOf(tok: List<String>): String? {
+    for ((name, words) in FORMATS) if (tok.any { inSet(it, words) }) {
+      // "excel" is also what a request says to say "a file": it names the format only when no other format is named
+      if (name == "xlsx" && FORMATS.any { it.first != "xlsx" && tok.any { t -> inSet(t, it.second) } }) continue
+      return name
+    }
+    return null
   }
 
   /** Reads one message. Returns null when it is not an export request (the normal question parser takes it). */
@@ -315,7 +339,12 @@ object ExportInterpreter {
       extraColumns = extra.distinct(),
       removeColumns = removeColumns.distinct(),
       highlightEmpty = highlight,
+      format = formatOf(tok),
     )
+    // "export them as PDF": a message that only names a format changes the format of the last export and nothing else
+    if (previous != null && !isFollowUp && spec.format != null && spec.columns.isEmpty() && spec.conditions.isEmpty() && spec.extraColumns.isEmpty() &&
+      spec.sort.isEmpty() && split == null && groupBy == null && duplicateColumn == null && !tok.any { inSet(it, ENTITY) } && !wantsFileMatch
+    ) return previous.copy(format = spec.format)
     if (!isFollowUp) return spec
 
     // --- follow-up: keep the previous request, change only what was named ------------------------------------------------------
@@ -333,8 +362,10 @@ object ExportInterpreter {
       only = p.only || spec.only,
       sort = if (spec.sort.isNotEmpty()) spec.sort else p.sort,
       extraColumns = (p.extraColumns + spec.extraColumns).distinct(),
-      removeColumns = (p.removeColumns + spec.removeColumns).distinct(),
+      // a column the person adds back is no longer removed
+      removeColumns = (p.removeColumns + spec.removeColumns).distinct().filter { it !in spec.columns },
       highlightEmpty = spec.highlightEmpty ?: p.highlightEmpty,
+      format = spec.format ?: p.format,
       totalRow = p.totalRow || spec.totalRow,
     )
     return spec

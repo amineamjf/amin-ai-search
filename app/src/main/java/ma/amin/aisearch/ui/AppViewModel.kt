@@ -18,6 +18,9 @@ import ma.amin.aisearch.core.data.ColumnRef
 import ma.amin.aisearch.core.data.CondOp
 import ma.amin.aisearch.core.data.Condition
 import ma.amin.aisearch.core.data.DuplicateResult
+import ma.amin.aisearch.core.data.ExportInterpreter
+import ma.amin.aisearch.core.data.ExportSpec
+import ma.amin.aisearch.core.data.ExportView
 import ma.amin.aisearch.core.data.MeterCompareReport
 import ma.amin.aisearch.core.data.MeterExportLabels
 import ma.amin.aisearch.core.data.MeterField
@@ -51,6 +54,20 @@ data class ChatEntry(
   val failed: Boolean = false,
   /** What the person said about this answer's records, by row id. */
   val verdicts: Map<Long, Verdict> = emptyMap(),
+  /** Set when the message was an export request: what was understood, its preview, and what happened when saving. */
+  val export: ExportCard? = null,
+)
+
+/** An export request in the chat. [view] is null while the preview is being prepared. */
+data class ExportCard(
+  val spec: ExportSpec,
+  val view: ExportView? = null,
+  /** The message went back to the previous version of the request ("annule"). */
+  val undone: Boolean = false,
+  val saving: Boolean = false,
+  val savedRows: Int? = null,
+  /** The attached file had this many lines (a request about a file the person attaches). */
+  val fileLines: Int? = null,
 )
 
 data class DataView(
@@ -193,6 +210,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     if (q.isEmpty()) return
     val id = ++chatId
     _state.update { it.copy(chat = it.chat + ChatEntry(id, q)) }
+    // "annule" / "rajje3 kif kan": the last export goes back to how it was before the last change
+    val current = lastExport
+    if (current != null && exportHistory.isNotEmpty() && ExportInterpreter.isUndo(q)) {
+      val back = exportHistory.removeLast()
+      lastExport = back
+      startExport(id, back, undone = true)
+      return
+    }
+    // Only the message right after an export can be a follow-up ("now only Zirara", "add the address"), never a later question.
+    val spec = ExportInterpreter.understand(q, current)
+    if (spec != null) {
+      if (current != null && current != spec) exportHistory.addLast(current)
+      if (spec.kind == "match_attached_file" && current?.kind != "match_attached_file") attachedRows = null
+      lastExport = spec
+      startExport(id, spec, undone = false)
+      return
+    }
+    lastExport = null
+    exportHistory.clear()
     viewModelScope.launch {
       try {
         val answer = repository.ask(q, _state.value.selected)
@@ -205,7 +241,72 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun clearChat() = _state.update { it.copy(chat = emptyList()) }
+  fun clearChat() {
+    lastExport = null
+    exportHistory.clear()
+    attachedRows = null
+    _state.update { it.copy(chat = emptyList()) }
+  }
+
+  // --- Export requests in the chat ---
+
+  private var lastExport: ExportSpec? = null
+  private val exportHistory = ArrayDeque<ExportSpec>()
+  /** The lines of the file attached to the last request about a file (kept for the follow-ups of that request). */
+  private var attachedRows: List<List<String>>? = null
+
+  /** Builds the preview of [spec] (nothing is written) and shows it in the entry [id]. */
+  private fun startExport(id: Long, spec: ExportSpec, undone: Boolean) {
+    val rows = attachedRows.takeIf { spec.kind == "match_attached_file" }
+    updateChat(id) { it.copy(loading = false, export = ExportCard(spec, undone = undone, fileLines = rows?.size)) }
+    viewModelScope.launch {
+      try {
+        val view = repository.prepareExport(spec, _state.value.selected, rows)
+        updateChat(id) { it.copy(export = it.export?.copy(view = view)) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateChat(id) { it.copy(export = null, failed = true) }
+      }
+    }
+  }
+
+  /** The person picked the file a request about "this file" is about. */
+  fun attachExportFile(entryId: Long, uri: Uri) {
+    val card = _state.value.chat.firstOrNull { it.id == entryId }?.export ?: return
+    updateChat(entryId) { it.copy(export = card.copy(view = null)) }
+    viewModelScope.launch {
+      try {
+        val rows = repository.readTable(uri)
+        attachedRows = rows
+        val view = repository.prepareExport(card.spec, _state.value.selected, rows)
+        updateChat(entryId) { it.copy(export = card.copy(view = view, fileLines = rows.size)) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateChat(entryId) { it.copy(export = card.copy(view = ExportView.NoKey)) }
+        message(R_ERROR_EXPORT, t)
+      }
+    }
+  }
+
+  /** Writes the previewed request to the document the person chose. */
+  fun saveExportCard(entryId: Long, uri: Uri, labels: MeterExportLabels, generatedAt: String) {
+    val card = _state.value.chat.firstOrNull { it.id == entryId }?.export ?: return
+    updateChat(entryId) { it.copy(export = card.copy(saving = true)) }
+    viewModelScope.launch {
+      try {
+        val saved = repository.saveExport(uri, card.spec, _state.value.selected, attachedRows.takeIf { card.spec.kind == "match_attached_file" }, labels, generatedAt)
+        updateChat(entryId) { it.copy(export = card.copy(saving = false, savedRows = saved.rows)) }
+        _state.update { it.copy(message = UiMessage(R_EXPORTED, listOf(saved.rows))) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateChat(entryId) { it.copy(export = card.copy(saving = false)) }
+        message(R_ERROR_EXPORT, t)
+      }
+    }
+  }
 
   /** Re-asks a question without one of its conditions (the person tapped ✕ on it). */
   fun dropCondition(entryId: Long, condition: Condition) {

@@ -257,4 +257,21 @@
   <string name="skills_prompt_copied">نُسخت التعليمات (أسماء الأعمدة فقط). ألصقها في Claude أو ChatGPT.</string>
   <string name="skills_paste_empty">انسخ جواب Claude أو ChatGPT أولا.</string>
   <string name="map_list">القائمة (%1$d)</string>
+  <string name="export_card_title">طلب تصدير</string>
+  <string name="export_undone">تم الرجوع إلى النسخة السابقة من الطلب.</string>
+  <string name="export_rows">%1$d سطر</string>
+  <string name="export_sheets_n">%1$d أوراق</string>
+  <string name="export_selected">%1$d سجل محدد</string>
+  <string name="export_save">حفظ بصيغة %1$s</string>
+  <string name="export_attach">اختر ملف الأرقام</string>
+  <string name="export_needs_file">هذا الطلب يخص ملفاً. اختره (Excel أو CSV).</string>
+  <string name="export_missing">غير موجود في ملفاتك: %1$s. أقرب الأعمدة: %2$s</string>
+  <string name="export_too_many">يلزم %1$d ورقة، وهذا كثير على الهاتف. اختر عموداً بقيم أقل.</string>
+  <string name="export_no_key">لم أجد في هذا الملف عمود أرقام العدادات.</string>
+  <string name="export_empty">لا يوجد أي سجل مطابق للطلب. لا شيء للحفظ.</string>
+  <string name="export_skipped">تم تجاوزها (غير موجودة في ملفاتك): %1$s</string>
+  <string name="export_counts">الملف: %1$d سطر · النتيجة: %2$d · موجود: %3$d · للتأكد: %4$d · غير موجود: %5$d · مكرر: %6$d</string>
+  <string name="export_truncated">%1$d مجموعة إضافية ليست في الملف.</string>
+  <string name="export_saved_rows">تم الحفظ: %1$d سطر</string>
+  <string name="export_tip">يمكنك التعديل بالكتابة: «دابا غير ديال زيرارة»، «زيد العنوان»، «رجع كيف كان».</string>
 </resources>

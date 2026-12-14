@@ -236,6 +236,7 @@ private fun ChatItem(vm: AppViewModel, state: UiState, entry: ChatEntry) {
     }
     val answer = entry.answer
     when {
+      entry.export != null -> ExportCardView(vm, entry.id, entry.export)
       entry.loading && answer == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
       entry.failed && answer == null -> Text(stringResource(R.string.error_generic, ""), color = MaterialTheme.colorScheme.error)
       answer != null -> AnswerView(vm, state, entry, answer)

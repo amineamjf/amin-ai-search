@@ -260,4 +260,21 @@
   <string name="skills_prompt_copied">Instructions copied (column titles only). Paste them into Claude or ChatGPT.</string>
   <string name="skills_paste_empty">Copy the answer from Claude or ChatGPT first.</string>
   <string name="map_list">List (%1$d)</string>
+  <string name="export_card_title">Export request</string>
+  <string name="export_undone">Back to the previous version of the request.</string>
+  <string name="export_rows">%1$d rows</string>
+  <string name="export_sheets_n">%1$d sheets</string>
+  <string name="export_selected">%1$d records selected</string>
+  <string name="export_save">Save as %1$s</string>
+  <string name="export_attach">Choose the file with the numbers</string>
+  <string name="export_needs_file">This request is about a file. Choose it (Excel or CSV).</string>
+  <string name="export_missing">Not found in your files: %1$s. Closest columns: %2$s</string>
+  <string name="export_too_many">%1$d sheets would be needed, too many for a phone. Choose a column with fewer values.</string>
+  <string name="export_no_key">No column of meter numbers was found in this file.</string>
+  <string name="export_empty">No record matches this request. Nothing to save.</string>
+  <string name="export_skipped">Left out (not in your files): %1$s</string>
+  <string name="export_counts">File: %1$d lines · result: %2$d · found: %3$d · to verify: %4$d · not found: %5$d · duplicates: %6$d</string>
+  <string name="export_truncated">%1$d more groups are not in the file.</string>
+  <string name="export_saved_rows">Saved: %1$d rows</string>
+  <string name="export_tip">Refine it by writing: “now only Zirara”, “add the address”, “undo”.</string>
 </resources>
