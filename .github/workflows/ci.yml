@@ -23,29 +23,12 @@ jobs:
         run: python3 tools/check_strings.py
       - name: Core tests (JVM and Android host)
         run: ./gradlew :core:jvmTest --no-daemon --stacktrace
-      - name: Prepare the signing key (only when the repository secrets exist)
-        id: sign
-        env:
-          KS_BASE64: ${{ secrets.AMIN_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KS_BASE64" ]; then
-            echo "$KS_BASE64" | base64 -d > "$RUNNER_TEMP/amin-release.jks"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::No signing key configured (secret AMIN_KEYSTORE_BASE64). This APK is signed with a throw-away debug key: it can NOT be installed over a previous build. See docs/SIGNING.md."
-          fi
       - name: Fetch the map library
         run: bash tools/fetch_map_library.sh
       - name: Build release APK
         env:
           ORG_GRADLE_PROJECT_aminVersionCode: ${{ github.run_number }}
-          ORG_GRADLE_PROJECT_aminKeystorePassword: ${{ secrets.AMIN_KEYSTORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_aminKeyAlias: ${{ secrets.AMIN_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_aminKeyPassword: ${{ secrets.AMIN_KEY_PASSWORD }}
-        run: |
-          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then export ORG_GRADLE_PROJECT_aminKeystore="$RUNNER_TEMP/amin-release.jks"; fi
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
       - name: Verify APK
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
@@ -53,15 +36,13 @@ jobs:
           BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|minSdkVersion|targetSdkVersion|application-label:|native-code"
           "$BT/apksigner" verify --print-certs "$APK"
-          # With the signing secrets present, the certificate must be the one fixed key, or updates would stop installing.
-          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
-            "$BT/apksigner" verify --print-certs "$APK" | grep -qi "SHA-256 digest: $(cat docs/signing-cert.sha256)"
-          fi
+          # The certificate must be the one fixed key, or updates would stop installing.
+          "$BT/apksigner" verify --print-certs "$APK" | grep -qi "SHA-256 digest: $(cat docs/signing-cert.sha256)"
           unzip -l "$APK" | grep -q "assets/map/maplibre-gl.js"
           cp "$APK" amin-ai-search.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.sign.outputs.signed == 'true' && 'amin-ai-search-apk' || 'amin-ai-search-apk-UNSTABLE-DEBUG-KEY' }}
+          name: amin-ai-search-apk
           path: amin-ai-search.apk
           retention-days: 30
       - uses: actions/upload-artifact@v4

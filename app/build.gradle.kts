@@ -3,9 +3,8 @@ plugins {
   alias(libs.plugins.kotlin.compose)
 }
 
-// A signing key is used only when the builder supplies one (-PaminKeystore=... plus passwords); otherwise the release APK is
-// signed with the debug key, which installs fine for personal use but must not be used to publish updates.
-val aminKeystore = providers.gradleProperty("aminKeystore").orNull
+// One fixed key for every build, so each new APK installs over the previous one. It is committed to this PUBLIC repository
+// at the owner's explicit request (2026-12-14): install only APKs built by this repository.
 // The builder (CI) raises this on every build: Android refuses an update whose versionCode is not higher than the installed one.
 val aminVersionCode = providers.gradleProperty("aminVersionCode").orNull?.toIntOrNull() ?: 1
 
@@ -23,20 +22,18 @@ android {
   }
 
   signingConfigs {
-    if (aminKeystore != null) {
-      create("amin") {
-        storeFile = file(aminKeystore)
-        storePassword = providers.gradleProperty("aminKeystorePassword").get()
-        keyAlias = providers.gradleProperty("aminKeyAlias").get()
-        keyPassword = providers.gradleProperty("aminKeyPassword").get()
-      }
+    create("amin") {
+      storeFile = rootProject.file("signing/amin-release.jks")
+      storePassword = "a2503bc84f9a8b0cf45e1c93aab9329b"
+      keyAlias = "amin"
+      keyPassword = "a2503bc84f9a8b0cf45e1c93aab9329b"
     }
   }
 
   buildTypes {
     release {
       isMinifyEnabled = false
-      signingConfig = if (aminKeystore != null) signingConfigs.getByName("amin") else signingConfigs.getByName("debug")
+      signingConfig = signingConfigs.getByName("amin")
     }
   }
   compileOptions {

@@ -123,6 +123,10 @@
 * All 54 CI build logs that print a certificate show a different one; none equals `docs/signing-cert.sha256`. No signing key or secrets change was made.
 * Open: does the owner hold the `.jks` whose certificate is `docs/signing-cert.sha256`? If not, the installed app cannot be updated in place.
 
+### Fixed signing key (2026-12-14, at the owner's explicit request)
+* Key committed at `signing/amin-release.jks`; no GitHub secrets needed. This supersedes the earlier secrets-based notes and the signing items under "Open user actions".
+* The owner was told the key is public and accepted it. Never change this key.
+
 ## Open user actions
 * Create the 4 signing secrets (docs/SIGNING.md); first fixed-key APK needs Tools → Backup, uninstall, install, Restore.
 * Enable branch protection on `main` manually (the API refused). `main` was never touched (`04c6133`).
