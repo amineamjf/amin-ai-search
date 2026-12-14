@@ -92,6 +92,14 @@
   `amin-ai-search-PREVIEW-side-by-side`): installs beside the app, starts with empty data, throw-away debug key (a newer preview needs the
   old preview uninstalled, never the real app). The four signing secrets were still not set.
 
+### Stage 8 — export requests run end to end (branch feat/french-ui, commits 81686bc..b319893, CI green incl. emulator; NOT tested on a phone)
+* `ExportInterpreter` is connected to the database: plan (`ExportPlan.kt`) -> run (`ExportRunner.kt`) -> preview card in the chat (`ExportCardView.kt`) -> file.
+* Excel is written by `ReportXlsx.kt` in the style-guide look and read back to verify. CSV/PDF/Word reuse the old exporters (first sheet only).
+* Follow-ups apply to the message right after an export; "undo" goes back one step. Numbers file matching: `FileMatch.kt` (matched / to verify / not found / duplicates, original order).
+* "No phone" checks every phone column. Tests: `ExportRunnerTest` (synthetic data only).
+* NOT done yet: formatting commands (header colour, simple mode, colour by category, newest-N, rename/width), several files/zip, merge sheets, date/top-N filters, password lock,
+  control sheets, "Remplacement" merging, held-out score re-measurement, step 0 (commit 8712410 rollback safety).
+
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 
