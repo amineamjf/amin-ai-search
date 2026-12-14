@@ -276,4 +276,11 @@
   <string name="export_truncated">%1$d مجموعة إضافية ليست في الملف.</string>
   <string name="export_saved_rows">تم الحفظ: %1$d سطر</string>
   <string name="export_tip">يمكنك التعديل بالكتابة: «دابا غير ديال زيرارة»، «زيد العنوان»، «رجع كيف كان».</string>
+  <string name="table_attach">إكمال جدول Excel أو CSV</string>
+  <string name="table_label">جدول للإكمال</string>
+  <string name="table_complete">أكمل هذا الجدول</string>
+  <string name="table_correct">صحّح من قاعدة البيانات</string>
+  <string name="table_counts">خانات أُكملت من القاعدة: %1$d (بالأزرق في Excel) · مختلفة: %2$d (بالبرتقالي)</string>
+  <string name="photo_nothing">لم أستطع قراءة أي رقم في هذه الصورة. صوّرها عن قرب، مستوية وواضحة.</string>
+  <string name="table_nothing">هذا الملف فارغ.</string>
 </resources>

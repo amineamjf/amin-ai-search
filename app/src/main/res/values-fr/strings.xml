@@ -276,4 +276,11 @@
   <string name="export_truncated">%1$d groupes de plus ne sont pas dans le fichier.</string>
   <string name="export_saved_rows">Enregistré : %1$d lignes</string>
   <string name="export_tip">Précisez en écrivant : « maintenant seulement Zirara », « ajoute l\'adresse », « annule ».</string>
+  <string name="table_attach">Compléter un tableau Excel ou CSV</string>
+  <string name="table_label">Tableau à compléter</string>
+  <string name="table_complete">Compléter ce tableau</string>
+  <string name="table_correct">Corriger d\'après la base</string>
+  <string name="table_counts">Rempli depuis la base : %1$d cases (bleu dans Excel) · différentes : %2$d (orange)</string>
+  <string name="photo_nothing">Aucun numéro lu sur cette photo. Prenez-la de près, à plat et nette.</string>
+  <string name="table_nothing">Ce fichier est vide.</string>
 </resources>

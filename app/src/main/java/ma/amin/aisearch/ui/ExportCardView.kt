@@ -88,6 +88,13 @@ fun ExportCardView(vm: AppViewModel, entryId: Long, card: ExportCard) {
               else Text(stringResource(R.string.export_save, formatName(format)))
             }
           }
+          if (p.counts != null && card.fileLines != null) {
+            if (card.spec.kind == "match_attached_file") {
+              OutlinedButton(onClick = { vm.completeCard(entryId, false) }) { Text(stringResource(R.string.table_complete)) }
+            } else if (!card.spec.correct && p.counts!!.differences > 0) {
+              OutlinedButton(onClick = { vm.completeCard(entryId, true) }) { Text(stringResource(R.string.table_correct)) }
+            }
+          }
           if (p.counts != null && card.fileLines != null) OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.export_attach)) }
           Text(stringResource(R.string.export_tip), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -109,6 +116,9 @@ private fun Preview(p: ExportPreview) {
   val counts = p.counts
   if (counts != null) {
     Text(stringResource(R.string.export_counts, counts.source, counts.output, counts.matched, counts.toVerify, counts.notFound, counts.duplicates))
+    if (counts.filled > 0 || counts.differences > 0) {
+      Text(stringResource(R.string.table_counts, counts.filled, counts.differences), style = MaterialTheme.typography.bodySmall)
+    }
   } else {
     val rows = stringResource(R.string.export_rows, p.rowCount)
     val sheets = if (p.sheetCount > 1) " · " + stringResource(R.string.export_sheets_n, p.sheetCount) else ""

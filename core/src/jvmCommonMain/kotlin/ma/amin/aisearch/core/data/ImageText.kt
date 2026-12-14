@@ -32,7 +32,10 @@ object ImageText {
   }
 
   /** Rows for the existing "attached numbers file" lookup: a header, then one number per row. */
-  fun asTable(candidates: List<String>): List<List<String>> = listOf(listOf("N° lu sur l'image")) + candidates.map { listOf(it) }
+  fun asTable(candidates: List<String>): List<List<String>> = listOf(listOf("N° Compteur")) + candidates.map { listOf(it) }
+
+  /** A number read in a table cell: no stray spaces, look-alike letters repaired when the rest is digits. */
+  fun number(cell: String): String = repair(cell.filterNot { it.isWhitespace() })
 
   private fun repair(token: String): String {
     // Only a token made of digits and look-alike characters only is repaired ("O0l2345" -> "0012345"); a meter like 4S2A181458802

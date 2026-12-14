@@ -279,4 +279,11 @@
   <string name="export_truncated">%1$d more groups are not in the file.</string>
   <string name="export_saved_rows">Saved: %1$d rows</string>
   <string name="export_tip">Refine it by writing: “now only Zirara”, “add the address”, “undo”.</string>
+  <string name="table_attach">Complete an Excel or CSV table</string>
+  <string name="table_label">Table to complete</string>
+  <string name="table_complete">Complete this table</string>
+  <string name="table_correct">Correct from the database</string>
+  <string name="table_counts">Filled from the database: %1$d cells (blue in Excel) · different: %2$d (orange)</string>
+  <string name="photo_nothing">No number could be read on this photo. Take it closer, flat and sharp.</string>
+  <string name="table_nothing">This file is empty.</string>
 </resources>

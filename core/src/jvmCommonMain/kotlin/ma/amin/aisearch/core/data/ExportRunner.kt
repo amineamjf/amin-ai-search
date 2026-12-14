@@ -21,9 +21,10 @@ object ExportRunner {
     val plan = ExportPlanner.plan(spec, headers)
     if (plan.missing.isNotEmpty()) return ExportOutcome.MissingColumns(plan.missing, ExportPlanner.nearest(plan.missing.first(), headers))
 
-    if (spec.kind == "match_attached_file") {
+    if (spec.kind == "match_attached_file" || spec.kind == "complete_attached_file") {
       if (attached == null) return ExportOutcome.NeedsFile(spec)
-      return FileMatcher.build(engine, store, plan, importIds, attached)
+      return if (spec.kind == "complete_attached_file") TableCompleter.build(engine, store, plan, importIds, attached)
+      else FileMatcher.build(engine, store, plan, importIds, attached)
     }
 
     val filter = RecordFilter(plan.conditions(), importIds)

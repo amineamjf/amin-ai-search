@@ -42,6 +42,8 @@ data class ExportSpec(
   val reason: Boolean = false,
   /** "xlsx" (the default), "csv", "pdf" or "docx": only when the person named one. */
   val format: String? = null,
+  /** Completing an attached table: replace the values that differ from the database (otherwise they are only marked). */
+  val correct: Boolean = false,
 )
 
 /**
@@ -134,6 +136,31 @@ object ExportInterpreter {
   private fun colOf(t: String): ExportColumn? = COLUMN_WORDS.firstOrNull { inSet(t, it.second) }?.first
   private fun isNumber(t: String) = t.isNotEmpty() && t.all { it in '0'..'9' }
 
+  private val COMPLETE_VERBS = setOf(
+    "كمل", "كملي", "كملو", "كمللي", "اكمل", "اكملي", "تكمل", "تكمللي", "عمر", "عمرلي", "نظم", "نظملي", "نضم", "تنظم",
+    "complete", "completes", "completer", "completez", "remplis", "remplir", "remplissez", "organise", "organiser", "organisez",
+  )
+  private val CORRECT_VERBS = setOf("صحح", "صححي", "صححلي", "تصحح", "تصححلي", "صلح", "صلحلي", "corrige", "corriger", "corrigez", "correct", "fix")
+  private val TABLE_WORDS = setOf("جدول", "ملف", "صوره", "تصويره", "اكسل", "اكسيل", "tableau", "table", "fichier", "file", "image", "photo", "excel")
+
+  /** "complete / correct / organise this table": returns the request, or null. The verb comes before the thing it acts on. */
+  private fun completion(tok: List<String>, previous: ExportSpec?): ExportSpec? {
+    val verb = tok.indices.firstOrNull { inSet(tok[it], COMPLETE_VERBS) || inSet(tok[it], CORRECT_VERBS) } ?: return null
+    val onAttached = previous != null && previous.kind != "export"
+    if (!onAttached && (verb + 1 until tok.size).none { inSet(tok[it], TABLE_WORDS) }) return null
+    val named = ArrayList<ExportColumn>()
+    for (t in tok) {
+      val cols = if (inSet(t, COORDS)) listOf(ExportColumn.LATITUDE, ExportColumn.LONGITUDE) else listOfNotNull(colOf(t))
+      for (c in cols) if (c !in named) named += c
+    }
+    val before = previous?.takeIf { it.kind == "complete_attached_file" }
+    return ExportSpec(
+      kind = "complete_attached_file", intent = null, columns = ((before?.columns ?: emptyList()) + named).distinct(),
+      format = formatOf(tok.filter { !inSet(it, setOf("excel", "اكسل", "اكسيل")) }) ?: before?.format,
+      correct = before?.correct == true || tok.any { inSet(it, CORRECT_VERBS) },
+    )
+  }
+
   private class Place(val name: String, val start: Int, val end: Int)
 
   private fun findPlaces(tok: List<String>): List<Place> {
@@ -176,6 +203,8 @@ object ExportInterpreter {
     if (tok.isEmpty()) return null
     // same word boundaries as MeterText.tokens, so position i is the same word in both lists
     val original = text.split(Regex("[^\\p{L}\\p{N}\\p{M}]+")).filter { it.isNotEmpty() }
+
+    completion(tok, previous)?.let { return it }
 
     val only = tok.indices.filter { tok[it] in ONLY }
     val followCue = tok.any { it in FOLLOW_CUES } || tok.any { inSet(it, FOLLOW_CUES) }

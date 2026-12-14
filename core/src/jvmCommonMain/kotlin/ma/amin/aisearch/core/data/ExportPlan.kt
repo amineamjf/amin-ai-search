@@ -1,7 +1,11 @@
 package ma.amin.aisearch.core.data
 
 /** Counts reported after matching an attached file (nothing is ever dropped: source = output). */
-data class FileMatchCounts(val source: Int, val output: Int, val matched: Int, val toVerify: Int, val notFound: Int, val duplicates: Int)
+data class FileMatchCounts(
+  val source: Int, val output: Int, val matched: Int, val toVerify: Int, val notFound: Int, val duplicates: Int,
+  /** Completing a table: cells filled from the database, and cells that differ from it (kept, or corrected when asked). */
+  val filled: Int = 0, val differences: Int = 0,
+)
 
 /**
  * A request turned into a file, ready to preview and to write. The sheets read the database lazily, so a result is only usable while
@@ -144,7 +148,7 @@ class ExportPlan(
   fun ref(c: ExportColumn): ColumnRef = refs.getValue(c)
 
   /** Every phone column of the files (a database often has a landline and a mobile column): "no phone" means all of them are empty. */
-  private fun phoneRefs(): List<ColumnRef> {
+  internal fun phoneRefs(): List<ColumnRef> {
     val main = ref(ExportColumn.PHONE)
     val more = headers.filter {
       val k = MeterText.key(it)

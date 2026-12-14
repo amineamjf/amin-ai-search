@@ -39,7 +39,7 @@ object FileMatcher {
   }
 
   /** Records whose [ref] cell equals one of [keys] (leading zeros and phone formats folded like everywhere else), by the key typed. */
-  private fun lookup(engine: RecordQueryEngine, store: MeterWorkbookStore, ref: ColumnRef, importIds: Set<Long>, keys: Collection<String>): Map<String, List<MeterRowRecord>> {
+  internal fun lookup(engine: RecordQueryEngine, store: MeterWorkbookStore, ref: ColumnRef, importIds: Set<Long>, keys: Collection<String>): Map<String, List<MeterRowRecord>> {
     val index = HashMap<String, MutableList<MeterRowRecord>>()
     for (batch in keys.distinct().chunked(200)) {
       val ids = engine.ids(RecordFilter(listOf(Condition(ref, CondOp.ANY_OF, values = batch)), importIds))

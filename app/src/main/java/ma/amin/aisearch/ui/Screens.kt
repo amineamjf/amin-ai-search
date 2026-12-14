@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -199,7 +200,12 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
     }
     val photoLabel = stringResource(R.string.photo_label)
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> vm.readImages(uris, photoLabel) }
+    val tableLabel = stringResource(R.string.table_label)
+    val tables = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.completeFile(uri, tableLabel) }
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+      IconButton(onClick = { tables.launch(arrayOf("*/*")) }, enabled = state.imports.isNotEmpty()) {
+        Icon(Icons.Rounded.AttachFile, contentDescription = stringResource(R.string.table_attach), tint = MaterialTheme.colorScheme.primary)
+      }
       IconButton(onClick = { photos.launch("image/*") }, enabled = state.imports.isNotEmpty()) {
         Icon(Icons.Rounded.PhotoCamera, contentDescription = stringResource(R.string.photo_read), tint = MaterialTheme.colorScheme.primary)
       }
@@ -244,7 +250,7 @@ private fun ChatItem(vm: AppViewModel, state: UiState, entry: ChatEntry) {
     when {
       entry.export != null -> ExportCardView(vm, entry.id, entry.export)
       entry.loading && answer == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-      entry.failed && answer == null -> Text(stringResource(R.string.error_generic, ""), color = MaterialTheme.colorScheme.error)
+      entry.failed && answer == null -> Text(entry.problem?.let { stringResource(it) } ?: stringResource(R.string.error_generic, ""), color = MaterialTheme.colorScheme.error)
       answer != null -> AnswerView(vm, state, entry, answer)
     }
   }

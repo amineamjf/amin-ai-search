@@ -30,6 +30,8 @@ class ReportRow(
   val yellow: Set<Int> = emptySet(),
   val redText: Set<Int> = emptySet(),
   val bold: Boolean = false,
+  /** Cells with a fill of their own (a completed or differing value), over the row's colour. */
+  val cellFills: Map<Int, String> = emptyMap(),
 )
 
 /** A sheet written row by row ([rows] is read once). [total] is an optional bold last row with a top border. */
@@ -49,6 +51,10 @@ object ReportColors {
   val NEWEST = "FDE9D2" to "FEF1E2"
   val PROBLEM = "FDE2E2" to "FFEFEF"
   const val YELLOW = "FFF2CC"
+  /** A cell filled from the database. */
+  const val COMPLETED = "DCEBFF"
+  /** A cell that differs (or differed) from the database. */
+  const val DIFFERENT = "FFD8A8"
   const val TITLE = "0F3D73"
   const val HEADER = "1565D8"
   const val BORDER = "D5DDEA"
@@ -197,7 +203,7 @@ object ReportXlsx {
     w.write("<row r=\"$rowNumber\" ht=\"$DATA_ROW_HEIGHT\" customHeight=\"1\">")
     for ((c, col) in cols.withIndex()) {
       val value = row.cells.getOrNull(c).orEmpty()
-      val fill = if (c in row.yellow) ReportColors.YELLOW else rowFill
+      val fill = row.cellFills[c] ?: if (c in row.yellow) ReportColors.YELLOW else rowFill
       val border = if (topBorder) 2 else 1
       val align = if (col.center) "center" else "left"
       val ref = StructuredXlsxReader.columnName(c) + rowNumber

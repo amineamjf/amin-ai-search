@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ma.amin.aisearch.AminApp
+import ma.amin.aisearch.R
 import ma.amin.aisearch.core.data.Gps
 import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.data.LocationFinder
@@ -57,6 +58,8 @@ data class ChatEntry(
   val verdicts: Map<Long, Verdict> = emptyMap(),
   /** Set when the message was an export request: what was understood, its preview, and what happened when saving. */
   val export: ExportCard? = null,
+  /** Why a photo or file gave nothing (a string resource). */
+  val problem: Int? = null,
 )
 
 /** An export request in the chat. [view] is null while the preview is being prepared. */
@@ -223,7 +226,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val spec = ExportInterpreter.understand(q, current)
     if (spec != null) {
       if (current != null && current != spec) exportHistory.addLast(current)
-      if (spec.kind == "match_attached_file" && current?.kind != "match_attached_file") attachedRows = null
+      if (spec.kind != "export" && (current == null || current.kind == "export")) attachedRows = null
       lastExport = spec
       startExport(id, spec, undone = false)
       return
@@ -242,29 +245,52 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  /** Photos of bills or meters: the numbers read on them are looked up in the database like an attached numbers file. */
+  /** Photos of bills, meters or tables: a table is completed from the database, loose numbers are looked up like a numbers file. */
   fun readImages(uris: List<Uri>, label: String) {
     if (uris.isEmpty()) return
+    fromFile(label, R.string.photo_nothing) {
+      val read = repository.readImages(uris)
+      val kind = if (read.isTable) "complete_attached_file" else "match_attached_file"
+      read.rows.takeIf { it.size > 1 }?.let { it to ExportSpec(kind = kind, intent = null, key = ExportColumn.METER.takeUnless { read.isTable }) }
+    }
+  }
+
+  /** An Excel or CSV table the person picked: completed from the database, previewed, then saved if they want. */
+  fun completeFile(uri: Uri, label: String) {
+    fromFile(label, R.string.table_nothing) {
+      repository.readTable(uri).takeIf { it.isNotEmpty() }?.let { it to ExportSpec(kind = "complete_attached_file", intent = null) }
+    }
+  }
+
+  private fun fromFile(label: String, nothing: Int, read: suspend () -> Pair<List<List<String>>, ExportSpec>?) {
     val id = ++chatId
     _state.update { it.copy(chat = it.chat + ChatEntry(id, label)) }
     viewModelScope.launch {
       try {
-        val rows = repository.readImageNumbers(uris)
-        if (rows.size < 2) {
-          updateChat(id) { it.copy(loading = false, failed = true) }
+        val found = read()
+        if (found == null) {
+          updateChat(id) { it.copy(loading = false, failed = true, problem = nothing) }
           return@launch
         }
-        val spec = ExportSpec(kind = "match_attached_file", key = ExportColumn.METER)
-        attachedRows = rows
-        lastExport = spec
+        attachedRows = found.first
+        lastExport = found.second
         exportHistory.clear()
-        startExport(id, spec, undone = false)
+        startExport(id, found.second, undone = false)
       } catch (c: CancellationException) {
         throw c
       } catch (t: Throwable) {
         updateChat(id) { it.copy(loading = false, failed = true) }
       }
     }
+  }
+
+  /** The buttons of a card about a file: complete the table, or also correct what differs from the database. */
+  fun completeCard(entryId: Long, correct: Boolean) {
+    val card = _state.value.chat.firstOrNull { it.id == entryId }?.export ?: return
+    val spec = card.spec.copy(kind = "complete_attached_file", key = null, correct = correct)
+    lastExport?.let { exportHistory.addLast(it) }
+    lastExport = spec
+    startExport(entryId, spec, undone = false)
   }
 
   fun clearChat() {
@@ -283,7 +309,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
   /** Builds the preview of [spec] (nothing is written) and shows it in the entry [id]. */
   private fun startExport(id: Long, spec: ExportSpec, undone: Boolean) {
-    val rows = attachedRows.takeIf { spec.kind == "match_attached_file" }
+    val rows = attachedRows.takeIf { spec.kind != "export" }
     updateChat(id) { it.copy(loading = false, export = ExportCard(spec, undone = undone, fileLines = rows?.size)) }
     viewModelScope.launch {
       try {
@@ -322,7 +348,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     updateChat(entryId) { it.copy(export = card.copy(saving = true)) }
     viewModelScope.launch {
       try {
-        val saved = repository.saveExport(uri, card.spec, _state.value.selected, attachedRows.takeIf { card.spec.kind == "match_attached_file" }, labels, generatedAt)
+        val saved = repository.saveExport(uri, card.spec, _state.value.selected, attachedRows.takeIf { card.spec.kind != "export" }, labels, generatedAt)
         updateChat(entryId) { it.copy(export = card.copy(saving = false, savedRows = saved.rows)) }
         _state.update { it.copy(message = UiMessage(R_EXPORTED, listOf(saved.rows))) }
       } catch (c: CancellationException) {

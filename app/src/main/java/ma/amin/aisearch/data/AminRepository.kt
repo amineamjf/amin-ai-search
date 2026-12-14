@@ -306,11 +306,19 @@ class AminRepository(private val context: Context) {
 
   // ---- Export requests ("export me an Excel with ...") ----
 
-  /** The numbers read on photos (bills, meter plates), as the rows of an attached numbers file. */
-  suspend fun readImageNumbers(uris: List<Uri>): List<List<String>> {
+  /** What photos hold: a table (when one has a header naming contracts or meters) or the list of the numbers read on them. */
+  class ImageRead(val rows: List<List<String>>, val isTable: Boolean)
+
+  suspend fun readImages(uris: List<Uri>): ImageRead {
     val reader = OcrReader(context)
-    val numbers = uris.flatMap { ma.amin.aisearch.core.data.ImageText.candidates(reader.lines(it)) }.distinct()
-    return ma.amin.aisearch.core.data.ImageText.asTable(numbers)
+    val pages = uris.map { reader.read(it) }
+    val tables = pages.map { ma.amin.aisearch.core.data.ImageTable.read(it.words) }
+    // several photos make one table only when they show the same columns
+    if (tables.all { it != null } && tables.map { it!!.first().size }.distinct().size == 1) {
+      return ImageRead(listOf(tables.first()!!.first()) + tables.flatMap { it!!.drop(1) }, true)
+    }
+    val numbers = pages.flatMap { ma.amin.aisearch.core.data.ImageText.candidates(it.lines) }.distinct()
+    return ImageRead(ma.amin.aisearch.core.data.ImageText.asTable(numbers), false)
   }
 
   /** The rows of a file the person attached (its first sheet, or the CSV), as text, for matching its numbers with the database. */
