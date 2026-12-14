@@ -22,7 +22,7 @@ object Gps {
     val closeness: Closeness get() = if (meters <= PROBABLE_METERS) Closeness.PROBABLE else Closeness.NEARBY
   }
 
-  data class Query(val center: Point, val radiusMeters: Double = DEFAULT_RADIUS)
+  data class Query(val center: Point, val radiusMeters: Double = DEFAULT_RADIUS, val radiusGiven: Boolean = false)
 
   const val DEFAULT_RADIUS = 100.0
   private const val EARTH = 6_371_000.0
@@ -56,7 +56,7 @@ object Gps {
    */
   fun parse(text: String): Query? {
     val link = MapLink.find(text)
-    val words = MeterText.foldText(if (link == null) text else text.replace(link, " "))
+    val words = MeterText.foldText(if (link == null) decimal(text) else text.replace(link, " "))
     var rest = words
     val center = if (link != null) {
       MapLink.position(link) ?: return null
@@ -65,11 +65,38 @@ object Gps {
       rest = words.removeRange(m.range)
       point(m.groupValues[1], m.groupValues[2]) ?: return null
     }
-    return Query(center, radius(rest))
+    val given = radius(rest)
+    return Query(center, given ?: DEFAULT_RADIUS, given != null)
   }
 
-  private fun radius(text: String): Double {
-    val m = RADIUS.find(text) ?: return DEFAULT_RADIUS
+  private val DMS = Regex("(\\d{1,3})\\s*°\\s*(\\d{1,2})\\s*['′’]\\s*(\\d{1,2}(?:\\.\\d+)?)\\s*(?:\"|″|”|'')\\s*([NSEW])")
+  private val DEGREES = Regex("(\\d{1,3}\\.\\d+)\\s*°?\\s*([NSEW])(?![\\p{L}])")
+  private val COMMAS = Regex("(-?\\d{1,3}),(\\d{4,})\\s*[;,\\s]\\s*(-?\\d{1,3}),(\\d{4,})")
+
+  private fun signed(value: Double, side: String) = (if (side == "S" || side == "W") -value else value).toString()
+
+  /** The other ways a phone copies a position (degrees-minutes-seconds, N/W letters, comma decimals) as plain decimals. */
+  private fun decimal(text: String): String {
+    var out = DMS.replace(text) { m ->
+      val (d, min, sec, side) = m.destructured
+      signed(d.toDouble() + min.toDouble() / 60 + sec.toDouble() / 3600, side)
+    }
+    out = DEGREES.replace(out) { m -> signed(m.groupValues[1].toDouble(), m.groupValues[2]) }
+    return COMMAS.replace(out) { m -> "${m.groupValues[1]}.${m.groupValues[2]}, ${m.groupValues[3]}.${m.groupValues[4]}" }
+  }
+
+  /** The nearest records however far they are: the circle grows until it holds [limit] of them or covers the earth. */
+  fun closest(engine: RecordQueryEngine, center: Point, importIds: Set<Long> = emptySet(), limit: Int = 10): Found {
+    var found = Found(emptyList(), 0)
+    for (radius in listOf(200.0, 1_000.0, 5_000.0, 25_000.0, 200_000.0, 21_000_000.0)) {
+      found = search(engine, Query(center, radius), importIds, limit)
+      if (found.total >= limit) break
+    }
+    return found
+  }
+
+  private fun radius(text: String): Double? {
+    val m = RADIUS.find(text) ?: return null
     val unit = m.groupValues[2].lowercase()
     val scale = if (unit == "km" || unit == "كلم" || unit == "كيلومتر") 1000 else 1
     return (m.groupValues[1].toDouble() * scale).coerceIn(MIN_RADIUS, MAX_RADIUS)

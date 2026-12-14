@@ -166,6 +166,7 @@ fun NearbyScreen(vm: AppViewModel, state: UiState, nearby: NearbyState) {
             val summary = when {
               ready && nearby.withCoordinates == 0 -> stringResource(R.string.nearby_no_coordinates)
               ready && nearby.total == 0 -> stringResource(R.string.nearby_none, nearby.radius)
+              ready && nearby.beyondRadius -> stringResource(R.string.nearby_closest, nearby.radius)
               ready -> stringResource(R.string.nearby_showing, nearby.results.size, nearby.total, nearby.radius)
               browsing -> state.mapMeters?.let {
                 stringResource(if (it.count == 0) R.string.nearby_no_coordinates else R.string.map_count, it.count)

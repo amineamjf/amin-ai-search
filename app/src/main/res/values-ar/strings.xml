@@ -296,4 +296,15 @@
   <string name="columns_settings_hint">غيّر اسم أي عمود. أزل علامة «يظهر» لإخفائه، أو «يُبحث فيه» لاستثنائه من البحث.</string>
   <string name="column_shown">يظهر</string>
   <string name="column_searched">يُبحث فيه</string>
+  <string name="position_edit">تعديل الموقع</string>
+  <string name="position_title">موقع العداد</string>
+  <string name="position_current">المسجل: %1$s</string>
+  <string name="position_none">لا يوجد موقع مسجل.</string>
+  <string name="position_paste">ألصق الإحداثيات أو رابط خرائط Google</string>
+  <string name="position_distance">يبعد %1$d م عن الموقع المسجل</string>
+  <string name="position_save">حفظ كموقع العداد</string>
+  <string name="position_undo">استرجاع قيمة الملف</string>
+  <string name="position_saved">تم الحفظ. أعد البحث لرؤيته.</string>
+  <string name="position_refused">لم يُحفظ: لا يوجد رقم عقد ولا رقم عداد.</string>
+  <string name="nearby_closest">لا يوجد عداد ضمن %1$d م. هذه هي الأقرب.</string>
 </resources>

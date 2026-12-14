@@ -103,6 +103,8 @@ data class NearbyState(
   /** The person allowed only the approximate location. */
   val coarseOnly: Boolean = false,
   val radius: Int = 100,
+  /** Nothing was inside the radius: [results] are the closest ones, farther away. */
+  val beyondRadius: Boolean = false,
   val results: List<Gps.Nearby> = emptyList(),
   val total: Int = 0,
   val withCoordinates: Int = 0,
@@ -490,7 +492,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateNearby {
           it.copy(
             phase = NearbyPhase.READY, searched = true, results = answer.found.results, total = answer.found.total,
-            withCoordinates = answer.withCoordinates,
+            withCoordinates = answer.withCoordinates, beyondRadius = answer.beyondRadius,
           )
         }
       } catch (c: CancellationException) {
@@ -601,6 +603,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   suspend fun headers(): List<String> = repository.headers()
+
+  suspend fun originalPosition(rowId: Long) = repository.originalPosition(rowId)
+
+  /** Saves ([point]) or undoes (null) the corrected position of a record. */
+  fun setPosition(rowId: Long, point: ma.amin.aisearch.core.data.Gps.Point?, done: (Boolean) -> Unit) {
+    viewModelScope.launch {
+      val ok = runCatching {
+        if (point == null) { repository.undoPosition(rowId); true } else repository.savePosition(rowId, point)
+      }.getOrDefault(false)
+      // The map reads the positions again the next time it opens.
+      _state.update { it.copy(mapMeters = null) }
+      done(ok)
+    }
+  }
 
   fun setVisibleColumns(columns: List<ColumnRef>) {
     _state.update { it.copy(data = it.data.copy(visible = columns)) }

@@ -299,4 +299,15 @@
   <string name="columns_settings_hint">Rename any column. Untick “Shown” to hide it, or “Searched” to leave it out of free search.</string>
   <string name="column_shown">Shown</string>
   <string name="column_searched">Searched</string>
+  <string name="position_edit">Location</string>
+  <string name="position_title">Meter location</string>
+  <string name="position_current">Recorded: %1$s</string>
+  <string name="position_none">No location recorded yet.</string>
+  <string name="position_paste">Paste coordinates or a Google Maps link</string>
+  <string name="position_distance">%1$d m from the recorded location</string>
+  <string name="position_save">Save as the location</string>
+  <string name="position_undo">Put back the file’s value</string>
+  <string name="position_saved">Saved. Search again to see it.</string>
+  <string name="position_refused">Not saved: this record has no contract or meter number.</string>
+  <string name="nearby_closest">No meter within %1$d m. These are the closest ones.</string>
 </resources>

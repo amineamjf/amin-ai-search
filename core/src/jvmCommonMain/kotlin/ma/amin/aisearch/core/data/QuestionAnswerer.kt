@@ -62,9 +62,11 @@ class QuestionAnswerer(private val engine: RecordQueryEngine, private val memory
     }
     Gps.parse(question.text)?.let { q ->
       // Never reordered: nearest first is the point. A remembered choice is only marked.
-      val near = Gps.nearest(engine, q, importIds)
+      // A typed distance is respected; without one, the closest meters are shown however far they are.
+      val near = if (q.radiusGiven) Gps.nearest(engine, q, importIds) else Gps.closest(engine, q.center, importIds).results
+      val radius = if (q.radiusGiven) q.radiusMeters else kotlin.math.ceil(near.lastOrNull()?.meters ?: q.radiusMeters)
       return Answer.Nearby(
-        question.copy(conditions = emptyList(), intent = Intent.LIST), q.center, q.radiusMeters, near,
+        question.copy(conditions = emptyList(), intent = Intent.LIST), q.center, radius, near,
         memoryKey, verdicts(near.map { it.record }, picks(memoryKey)),
       )
     }

@@ -12,6 +12,7 @@ import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
 import ma.amin.aisearch.core.data.ColumnView
+import ma.amin.aisearch.core.data.PositionFixes
 import ma.amin.aisearch.core.data.ColumnRef
 import ma.amin.aisearch.core.data.ExportOutcome
 import ma.amin.aisearch.core.data.ExportRunner
@@ -123,6 +124,8 @@ class AminRepository(private val context: Context) {
           onProgress = onProgress,
         )
       }
+      // Positions corrected in the field are put back on the freshly imported rows.
+      runCatching { PositionFixes(db, store).reapply() }
       // One import is one large transaction; fold the write-ahead log back into the database so it does not stay on disk.
       runCatching { db.query("PRAGMA wal_checkpoint(TRUNCATE)") {} }
       diagnostics.add(Diagnostics.Entry(DiagKind.IMPORT, (System.nanoTime() - started) / 1_000_000, result.rowCount, name))
@@ -183,15 +186,28 @@ class AminRepository(private val context: Context) {
 
   suspend fun record(rowId: Long): MeterRowRecord? = locked { MeterWorkbookStore(it).rows(listOf(rowId)).firstOrNull() }
 
+  // ---- Corrected positions ----
+  private fun fixes(db: Db) = PositionFixes(db, MeterWorkbookStore(db))
+
+  suspend fun originalPosition(rowId: Long): PositionFixes.Original? = locked { fixes(it).original(rowId) }
+
+  suspend fun savePosition(rowId: Long, point: Gps.Point): Boolean = locked { fixes(it).save(rowId, point) }
+
+  suspend fun undoPosition(rowId: Long) = locked { fixes(it).undo(rowId) }
+
   // ---- Nearby meters ----
   /** [withCoordinates] counts every record of the files that has a position, to explain an empty answer. */
-  data class NearbyMeters(val found: Gps.Found, val withCoordinates: Int)
+  data class NearbyMeters(val found: Gps.Found, val withCoordinates: Int, val beyondRadius: Boolean = false)
 
   suspend fun nearby(center: Gps.Point, radiusMeters: Double, importIds: Set<Long>): NearbyMeters = locked { db ->
     val engine = engine(db)
+    val within = Gps.search(engine, Gps.Query(center, radiusMeters), importIds, limit = 30)
+    // Nothing inside the chosen distance: show the closest ones instead of an empty list.
+    val beyond = within.total == 0
     NearbyMeters(
-      Gps.search(engine, Gps.Query(center, radiusMeters), importIds, limit = 30),
+      if (beyond) Gps.closest(engine, center, importIds) else within,
       Gps.recordsWithCoordinates(engine, importIds),
+      beyond,
     )
   }
 

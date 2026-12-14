@@ -124,9 +124,11 @@ fun AminRoot(vm: AppViewModel) {
     mutableStateOf(ColumnViewPrefs.load(context, language).also { ma.amin.aisearch.core.data.ColumnView.current = it })
   }
   var editingColumns by remember { mutableStateOf(false) }
+  var positioning by remember { mutableStateOf<ma.amin.aisearch.core.data.MeterRowRecord?>(null) }
   androidx.compose.runtime.CompositionLocalProvider(
     LocalCardSetup provides CardSetup(cardFields) { choosingFields = true },
     LocalColumns provides ColumnSettings(columnView) { editingColumns = true },
+    LocalPositionFix provides { positioning = it },
   ) {
   Scaffold(
     snackbarHost = { SnackbarHost(snackbar) },
@@ -159,6 +161,10 @@ fun AminRoot(vm: AppViewModel) {
     }
   }
   state.detail?.let { RecordDetailDialog(it) { vm.showDetail(null) } }
+  positioning?.let { record ->
+    val searched = state.chat.asReversed().firstNotNullOfOrNull { (it.answer as? ma.amin.aisearch.core.data.Answer.Nearby)?.center }
+    PositionDialog(vm, record, searched) { positioning = null }
+  }
   if (editingColumns) {
     ColumnSettingsDialog({ vm.headers() }, columnView, onDismiss = { editingColumns = false }) { chosen ->
       columnView = chosen

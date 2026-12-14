@@ -226,6 +226,8 @@ fun RecordCard(
           val noApp = stringResource(R.string.nearby_no_maps_app)
           CardAction(R.string.card_maps, Icons.Rounded.Place) { context.openMapsApp(at.lat, at.lon, noApp) }
         }
+        val fix = LocalPositionFix.current
+        CardAction(R.string.position_edit, Icons.Rounded.Place) { fix(record) }
         record.valueOf(MeterField.PHONE)?.trim()?.takeIf { p -> p.count { it.isDigit() } >= 8 }?.let { phone ->
           // Opens the dialer with the number; the person presses call. No permission needed.
           CardAction(R.string.card_call, Icons.Rounded.Call) {

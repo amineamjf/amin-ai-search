@@ -296,4 +296,15 @@
   <string name="columns_settings_hint">Renommez une colonne. Décochez « Affichée » pour la masquer, ou « Recherche » pour l’exclure de la recherche libre.</string>
   <string name="column_shown">Affichée</string>
   <string name="column_searched">Recherche</string>
+  <string name="position_edit">Position</string>
+  <string name="position_title">Position du compteur</string>
+  <string name="position_current">Enregistrée : %1$s</string>
+  <string name="position_none">Aucune position enregistrée.</string>
+  <string name="position_paste">Collez les coordonnées ou un lien Google Maps</string>
+  <string name="position_distance">À %1$d m de la position enregistrée</string>
+  <string name="position_save">Enregistrer comme position</string>
+  <string name="position_undo">Reprendre la valeur du fichier</string>
+  <string name="position_saved">Enregistré. Relancez la recherche pour le voir.</string>
+  <string name="position_refused">Non enregistré : ni numéro de contrat ni de compteur.</string>
+  <string name="nearby_closest">Aucun compteur à moins de %1$d m. Voici les plus proches.</string>
 </resources>
