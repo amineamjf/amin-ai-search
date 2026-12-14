@@ -144,4 +144,31 @@ class ZImageFlowTest {
     waitFor(text(R.string.photo_nothing))
     compose.onAllNodes(hasText(text(R.string.photo_nothing))).onLast().assertExists()
   }
+
+  /** Answers one system screen (file picker, "save as") with [uri], after [press] opens it. */
+  private fun answer(filter: IntentFilter, uri: Uri, press: () -> Unit) {
+    val monitor = instrumentation.addMonitor(filter, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri)), true)
+    press()
+    compose.waitUntil(10_000) { monitor.hits > 0 }
+    instrumentation.removeMonitor(monitor)
+  }
+
+  @Test fun d_anAttachedTableIsCompletedAndSavedAsExcel() {
+    val table = File(app.cacheDir, "mine.csv").apply { writeText("Compteur;Nom\n4S2A181458802;\n4S2A191459902;CLIENT BTA\nZZZ999999;X\n") }
+    answer(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply { addDataType("*/*") }, Uri.fromFile(table)) {
+      compose.onNodeWithContentDescription(text(R.string.table_attach)).performClick()
+    }
+    waitFor("Tableau complete - 3 lignes")
+    waitFor(text(R.string.export_counts, 3, 3, 2, 0, 1, 0))
+    picture("attached")
+    val out = File(app.cacheDir, "completed.xlsx").apply { delete() }
+    val save = text(R.string.export_save, "Excel")
+    answer(IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply { addDataType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }, Uri.fromFile(out)) {
+      compose.onNode(hasText(save)).performScrollTo().performClick()
+    }
+    waitFor(text(R.string.export_saved_rows, 3))
+    val sheet = java.util.zip.ZipFile(out).use { it.getInputStream(it.getEntry("xl/worksheets/sheet1.xml")).readBytes().toString(Charsets.UTF_8) }
+    for (expected in listOf("CLIENT ALPHA", "CLIENT BTA", "base = CLIENT BETA", "0001001", "ZZZ999999")) assert(expected in sheet) { "missing in the file: $expected" }
+    picture("saved")
+  }
 }

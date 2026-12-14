@@ -100,6 +100,14 @@
 * NOT done yet: formatting commands (header colour, simple mode, colour by category, newest-N, rename/width), several files/zip, merge sheets, date/top-N filters, password lock,
   control sheets, "Remplacement" merging, held-out score re-measurement, step 0 (commit 8712410 rollback safety).
 
+### Stage 9 — photos verified on an emulator; completing and correcting tables (NOT tested on a phone)
+* `TableComplete.kt`: an attached Excel/CSV or photographed table keeps every row/column; empty cells filled from the database (blue),
+  differences marked (orange) or replaced when asked to correct (old value in Observation). Paperclip button, card buttons, ar/darija/fr requests.
+* `ImageTable.kt`: a photographed table is rebuilt from word positions when a header names a contract or meter column. The OCR reads Latin script only.
+* `ZImageFlowTest`: photo button -> real ML Kit -> lookup -> preview, table photo, no-number photo, attached file -> saved .xlsx. Only the system
+  picker screens are replaced. CI job logs are readable with `curl https://api.github.com/repos/<repo>/actions/jobs/<id>/logs` (screenshots in base64).
+* Not tested: real camera photos (tilt, shadows, small print), the Galaxy A06, handwriting.
+
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 
