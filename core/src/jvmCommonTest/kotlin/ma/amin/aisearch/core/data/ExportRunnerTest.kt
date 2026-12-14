@@ -50,7 +50,7 @@ class ExportRunnerTest {
 
   private fun run(spec: ExportSpec, attached: List<List<String>>? = null): ExportOutcome = ExportRunner.build(engine, store, spec, emptySet(), attached)
   private fun ready(spec: ExportSpec, attached: List<List<String>>? = null): ExportResult = (run(spec, attached) as ExportOutcome.Ready).result
-  private fun say(text: String, previous: ExportSpec? = null) = assertNotNull(text, ExportInterpreter.understand(text, previous)).let { it!! }
+  private fun say(text: String, previous: ExportSpec? = null) = (ExportInterpreter.understand(text, previous) ?: throw AssertionError("not understood: " + text))
 
   private val r1 = "صدر لي ملف Excel فيه الزبناء بلا هاتف ف سيدي قاسم، غير الاسم والعنوان والإحداثيات."
 
