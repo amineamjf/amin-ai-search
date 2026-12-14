@@ -76,7 +76,7 @@ data class AggregateResult(val fn: AggregateFn, val column: ColumnRef, val value
  * numeric aggregates and duplicates by any column. Works on every imported file at once or on chosen ones, whatever their
  * columns are called. Header and title rows are never results.
  */
-class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStore) {
+class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStore, private val notSearched: Set<String> = emptySet()) {
   companion object {
     private const val MAX_KEY = "􏿿"
     private const val NUMERIC_VALUE = "(c.value GLOB '*[0-9]*' AND c.value NOT GLOB '*[A-Za-z]*' AND c.value NOT GLOB '*[ء-ي]*')"
@@ -301,7 +301,9 @@ class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStor
       CondOp.CONTAINS_WORD -> {
         val w = MeterText.tokens(c.value).firstOrNull() ?: return null
         args += "\"" + w.replace("\"", "") + "\""
-        "r.id IN (SELECT rowid FROM meter_rows_fts WHERE meter_rows_fts MATCH ?)"
+        val indexed = "r.id IN (SELECT rowid FROM meter_rows_fts WHERE meter_rows_fts MATCH ?)"
+        if (notSearched.isEmpty()) indexed
+        else "($indexed AND " + existsCell(c.column, args) { a -> a += "%" + MeterText.key(w) + "%"; "c.value_key LIKE ?" } + ")"
       }
       CondOp.CONTAINS_ANY -> {
         val parts = c.values.mapNotNull { v -> containsSql(c.column, v, args) }
@@ -334,7 +336,7 @@ class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStor
       parts += "r.id IN (SELECT rowid FROM meter_rows_fts WHERE meter_rows_fts MATCH ?)"
       args += letters.joinToString(" ") { "\"" + it.replace("\"", "") + "\"*" }
     }
-    if (!column.isAny || letters.size != words.size) {
+    if (!column.isAny || letters.size != words.size || notSearched.isNotEmpty()) {
       // The chosen column (or, for numbers, some column) must hold each word itself.
       for (w in words) {
         parts += existsCell(column, args) { a -> a += "%" + MeterText.key(w) + "%"; "c.value_key LIKE ?" }
@@ -348,7 +350,7 @@ class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStor
     val local = ArrayList<Any?>()
     val p = predicate(local)
     val columnArgs = ArrayList<Any?>()
-    val columnSql = columnSql(column, columnArgs, "k2")
+    val columnSql = searchSql(column, columnArgs, "k2")
     val sql = if (columnSql == null) {
       "r.id IN (SELECT c.row_id FROM meter_cells c WHERE $p)"
     } else {
@@ -363,7 +365,7 @@ class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStor
   /** `EXISTS (a cell of this row in [column] that satisfies the predicate)`: checked row by row. */
   private fun existsCell(column: ColumnRef, args: MutableList<Any?>, predicate: (MutableList<Any?>) -> String): String {
     val columnArgs = ArrayList<Any?>()
-    val columnSql = columnSql(column, columnArgs, "k2")
+    val columnSql = searchSql(column, columnArgs, "k2")
     val local = ArrayList<Any?>()
     val p = predicate(local)
     args.addAll(columnArgs)
@@ -374,6 +376,13 @@ class RecordQueryEngine(private val db: Db, private val store: MeterWorkbookStor
       "EXISTS (SELECT 1 FROM meter_cells c JOIN meter_columns k2 ON k2.sheet_id = r.sheet_id AND k2.column_index = c.column_index " +
         "WHERE c.row_id = r.id AND $columnSql AND $p)"
     }
+  }
+
+  /** Like [columnSql], but "any column" leaves out the ones the person does not search in. */
+  private fun searchSql(column: ColumnRef, args: MutableList<Any?>, alias: String): String? {
+    if (!column.isAny || notSearched.isEmpty()) return columnSql(column, args, alias)
+    args.addAll(notSearched)
+    return "$alias.name_key NOT IN (" + notSearched.joinToString(",") { "?" } + ")"
   }
 
   /** The SQL for "this row's value in [column]" (first non-blank), for sorting. */

@@ -33,7 +33,7 @@ object MeterExport {
     for (r in records) for (c in r.cells) {
       val name = c.columnName.ifBlank { c.cellAddress.takeWhile { it.isLetter() } }
       val key = c.field?.key ?: ("col:" + MeterText.key(name).ifEmpty { name })
-      columns.putIfAbsent(key, name)
+      columns.putIfAbsent(key, ColumnView.current.show(name))
     }
     val keys = columns.keys.toList()
     val header = listOf(labels.file, labels.sheet, labels.row) + keys.map { columns.getValue(it) }
@@ -196,7 +196,7 @@ object MeterExport {
       for (side in listOf("top", "left", "bottom", "right", "insideH", "insideV")) body.append("<w:$side w:val=\"single\" w:sz=\"4\" w:color=\"BFBFBF\"/>")
       body.append("</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"6000\"/></w:tblGrid>")
       for (c in r.cells) {
-        body.append("<w:tr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr>").append(para(c.columnName.ifBlank { c.cellAddress }, bold = true, size = 20)).append("</w:tc>")
+        body.append("<w:tr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr>").append(para(ColumnView.current.show(c.columnName).ifBlank { c.cellAddress }, bold = true, size = 20)).append("</w:tc>")
         body.append("<w:tc><w:tcPr><w:tcW w:w=\"6000\" w:type=\"dxa\"/></w:tcPr>").append(para(c.value, size = 20)).append("</w:tc></w:tr>")
       }
       body.append("</w:tbl>").append(para(""))
@@ -315,7 +315,7 @@ object MeterExport {
         .append(xml("${labels.file}: ${r.sourceName} · ${labels.sheet}: ${r.sheetName} · ${labels.row}: ${r.rowNumber}"))
         .append("</div><table>")
       for (c in r.cells) {
-        sb.append("<tr><td class=\"k\">").append(xml(c.columnName.ifBlank { c.cellAddress })).append("</td><td>").append(xml(c.value)).append("</td></tr>")
+        sb.append("<tr><td class=\"k\">").append(xml(ColumnView.current.show(c.columnName.ifBlank { c.cellAddress }))).append("</td><td>").append(xml(c.value)).append("</td></tr>")
       }
       sb.append("</table></div>")
     }

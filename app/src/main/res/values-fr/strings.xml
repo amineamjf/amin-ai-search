@@ -292,4 +292,8 @@
   <string name="photo_take">Prendre une photo</string>
   <string name="photo_choose">Choisir une photo</string>
   <string name="photo_no_camera">Aucune application appareil photo trouvée.</string>
+  <string name="columns_settings">Colonnes : noms, affichage, recherche</string>
+  <string name="columns_settings_hint">Renommez une colonne. Décochez « Affichée » pour la masquer, ou « Recherche » pour l’exclure de la recherche libre.</string>
+  <string name="column_shown">Affichée</string>
+  <string name="column_searched">Recherche</string>
 </resources>

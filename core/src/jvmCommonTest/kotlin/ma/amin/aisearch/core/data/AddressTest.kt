@@ -56,4 +56,13 @@ class AddressTest {
   @Test fun accentVariantsMatch() {
     assertEquals(listOf("CLIENT A", "CLIENT B", "CLIENT E"), clients("Saâda 407"))
   }
+
+  @Test fun aColumnLeftOutOfTheSearchIsNotSearchedButCanStillBeNamed() {
+    val engine = RecordQueryEngine(db, MeterWorkbookStore(db), setOf(MeterText.key("Titulaire")))
+    fun count(column: ColumnRef, op: CondOp, value: String) = engine.count(RecordFilter(listOf(Condition(column, op, value))))
+    assertEquals(0, count(ColumnRef.ANY, CondOp.CONTAINS, "CLIENT"))
+    assertEquals(5, count(ColumnRef.ANY, CondOp.CONTAINS, "SAADA"))
+    assertEquals(0, count(ColumnRef.ANY, CondOp.CONTAINS_WORD, "CLIENT"))
+    assertEquals(5, count(ColumnRef.of(MeterField.CUSTOMER), CondOp.CONTAINS, "CLIENT"))
+  }
 }

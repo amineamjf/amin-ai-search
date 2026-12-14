@@ -295,4 +295,8 @@
   <string name="photo_take">Take a photo</string>
   <string name="photo_choose">Choose a photo</string>
   <string name="photo_no_camera">No camera app was found on this phone.</string>
+  <string name="columns_settings">Columns: names, shown, searched</string>
+  <string name="columns_settings_hint">Rename any column. Untick “Shown” to hide it, or “Searched” to leave it out of free search.</string>
+  <string name="column_shown">Shown</string>
+  <string name="column_searched">Searched</string>
 </resources>

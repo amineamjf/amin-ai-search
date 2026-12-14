@@ -110,7 +110,7 @@ fun fieldLabel(field: MeterField): String = stringResource(
 fun columnLabel(ref: ColumnRef, columns: List<ColumnInfo>): String {
   if (ref.isAny) return stringResource(R.string.any_column)
   val info = columns.firstOrNull { it.ref == ref }
-  return info?.name ?: ref.label.ifBlank { ref.field?.let { fieldLabel(it) } ?: ref.nameKey.orEmpty() }
+  return info?.name?.let { LocalColumns.current.view.show(it) } ?: ref.label.ifBlank { ref.field?.let { fieldLabel(it) } ?: ref.nameKey.orEmpty() }
 }
 
 @Composable
@@ -166,7 +166,10 @@ fun RecordCard(
   val setup = LocalCardSetup.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val asked = highlight.filterNot { it.isAny }
-  val filled = record.cells.filter { it.value.isNotBlank() }
+  val view = LocalColumns.current.view
+  val every = record.cells.filter { it.value.isNotBlank() }
+  // Hidden columns stay out of the card unless the question asked for them.
+  val filled = every.filter { view.isShown(it.columnName) }
 
   // What the card shows: the big block(s) on top, then the rows under them.
   val top: List<Pair<String, String>>
@@ -174,20 +177,20 @@ fun RecordCard(
   var hidden = 0
   if (asked.isNotEmpty()) {
     top = asked.map { ref ->
-      val cell = filled.firstOrNull { matches(it, ref) }
-      (cell?.columnName ?: columnLabel(ref, columns)) to (cell?.value ?: "—")
+      val cell = every.firstOrNull { matches(it, ref) }
+      (cell?.columnName?.let { view.show(it) } ?: columnLabel(ref, columns)) to (cell?.value ?: "—")
     }
     rows = emptyList()
   } else {
     val head = listOf(MeterField.METER, MeterField.CONTRACT, MeterField.CUSTOMER)
       .firstNotNullOfOrNull { f -> filled.firstOrNull { it.field == f } } ?: filled.firstOrNull()
-    top = listOfNotNull(head?.let { it.columnName to it.value })
+    top = listOfNotNull(head?.let { view.show(it.columnName) to it.value })
     // The customer and the address come first among the rest, whatever the file's column order.
     val others = filled.filter { it.columnIndex != head?.columnIndex }
       .sortedBy { if (it.field == MeterField.CUSTOMER) 0 else if (it.field == MeterField.ADDRESS) 1 else 2 }
     val chosen = setup.fields.mapNotNull { ref -> others.firstOrNull { matches(it, ref) } }.distinctBy { it.columnIndex }
     val shown = if (chosen.isNotEmpty()) chosen else others.take(maxOther)
-    rows = shown.map { it.columnName to it.value }
+    rows = shown.map { view.show(it.columnName) to it.value }
     hidden = others.size - shown.size
   }
   val source = stringResource(R.string.source_line, record.sourceName, record.sheetName, record.rowNumber)
@@ -268,7 +271,7 @@ fun RecordCard(
 @Composable
 fun MatchLine(infos: List<ma.amin.aisearch.core.data.MatchInfo>) {
   for (m in infos.take(3)) {
-    val column = m.column.orEmpty()
+    val column = m.column?.let { LocalColumns.current.view.show(it) }.orEmpty()
     val value = m.value.orEmpty()
     val text = when (m.kind) {
       ma.amin.aisearch.core.data.MatchKind.EXACT -> stringResource(R.string.match_exact, column, value)
@@ -292,9 +295,9 @@ fun MatchLine(infos: List<ma.amin.aisearch.core.data.MatchInfo>) {
 @Composable
 fun RecordDetailDialog(record: MeterRowRecord, onDismiss: () -> Unit) {
   val context = LocalContext.current
-  val text = remember(record) {
-    record.cells.filter { it.value.isNotBlank() }.joinToString("\n") { "${it.columnName}: ${it.value}" }
-  }
+  val view = LocalColumns.current.view
+  val cells = record.cells.filter { it.value.isNotBlank() && view.isShown(it.columnName) }
+  val text = cells.joinToString("\n") { "${view.show(it.columnName)}: ${it.value}" }
   val sourceLine = stringResource(R.string.source_line, record.sourceName, record.sheetName, record.rowNumber)
   val copied = stringResource(R.string.copied)
   AlertDialog(
@@ -305,11 +308,10 @@ fun RecordDetailDialog(record: MeterRowRecord, onDismiss: () -> Unit) {
         Text(sourceLine, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         SelectionContainer {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (cell in record.cells) {
-              if (cell.value.isBlank()) continue
+            for (cell in cells) {
               Column {
                 Text(
-                  "${cell.columnName}  ·  ${cell.cellAddress}", style = MaterialTheme.typography.labelSmall,
+                  view.show(cell.columnName), style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(cell.value, style = MaterialTheme.typography.bodyLarge)
@@ -405,11 +407,12 @@ fun ExportButton(vm: AppViewModel, title: String, exporting: Boolean, request: (
   }
   choosing?.let { (format, base) ->
     val columns = vm.state.value.columns
+    val view = LocalColumns.current.view
     val all = (base.columns + columns.map { it.ref }).distinct().mapNotNull { r -> columns.firstOrNull { it.ref == r }?.ref }
     val saved = remember(choosing) { ColumnPrefs.load(context, ColumnPrefs.EXPORT).mapNotNull { r -> all.firstOrNull { it == r } } }
     var source by remember(choosing) { mutableStateOf(base.includeSource) }
     ColumnsDialog(
-      columns = columns, initial = saved.ifEmpty { all }, title = stringResource(R.string.export_columns),
+      columns = columns, initial = saved.ifEmpty { all.filter { r -> columns.firstOrNull { it.ref == r }?.let { view.isShown(it.name) } != false } }, title = stringResource(R.string.export_columns),
       apply = stringResource(R.string.export), onDismiss = { choosing = null },
       extra = {
         Row(verticalAlignment = Alignment.CenterVertically) {

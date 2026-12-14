@@ -292,4 +292,8 @@
   <string name="photo_take">التقاط صورة</string>
   <string name="photo_choose">اختيار صورة</string>
   <string name="photo_no_camera">لا يوجد تطبيق كاميرا في هذا الهاتف.</string>
+  <string name="columns_settings">الأعمدة: الأسماء والإظهار والبحث</string>
+  <string name="columns_settings_hint">غيّر اسم أي عمود. أزل علامة «يظهر» لإخفائه، أو «يُبحث فيه» لاستثنائه من البحث.</string>
+  <string name="column_shown">يظهر</string>
+  <string name="column_searched">يُبحث فيه</string>
 </resources>

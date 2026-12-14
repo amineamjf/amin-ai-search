@@ -600,6 +600,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     loadPage(reset = true)
   }
 
+  suspend fun headers(): List<String> = repository.headers()
+
   fun setVisibleColumns(columns: List<ColumnRef>) {
     _state.update { it.copy(data = it.data.copy(visible = columns)) }
     prefs.edit().putString("columns", columns.joinToString("\n") { id(it) }).apply()

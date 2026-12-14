@@ -119,7 +119,15 @@ fun AminRoot(vm: AppViewModel) {
   }
   var choosingFields by remember { mutableStateOf(false) }
   var cardFields by remember { mutableStateOf(ColumnPrefs.load(context, ColumnPrefs.CARD)) }
-  androidx.compose.runtime.CompositionLocalProvider(LocalCardSetup provides CardSetup(cardFields) { choosingFields = true }) {
+  val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+  var columnView by remember(language) {
+    mutableStateOf(ColumnViewPrefs.load(context, language).also { ma.amin.aisearch.core.data.ColumnView.current = it })
+  }
+  var editingColumns by remember { mutableStateOf(false) }
+  androidx.compose.runtime.CompositionLocalProvider(
+    LocalCardSetup provides CardSetup(cardFields) { choosingFields = true },
+    LocalColumns provides ColumnSettings(columnView) { editingColumns = true },
+  ) {
   Scaffold(
     snackbarHost = { SnackbarHost(snackbar) },
     bottomBar = {
@@ -151,6 +159,14 @@ fun AminRoot(vm: AppViewModel) {
     }
   }
   state.detail?.let { RecordDetailDialog(it) { vm.showDetail(null) } }
+  if (editingColumns) {
+    ColumnSettingsDialog({ vm.headers() }, columnView, onDismiss = { editingColumns = false }) { chosen ->
+      columnView = chosen
+      ma.amin.aisearch.core.data.ColumnView.current = chosen
+      ColumnViewPrefs.save(context, chosen)
+      editingColumns = false
+    }
+  }
   if (choosingFields) {
     ColumnsDialog(
       state.columns, cardFields.mapNotNull { r -> state.columns.firstOrNull { it.ref == r }?.ref },
@@ -542,7 +558,7 @@ private fun TableView(vm: AppViewModel, state: UiState, list: androidx.compose.f
       for (c in cols) {
         val sort = d.sort.firstOrNull()?.takeIf { it.column == c.ref }
         Row(Modifier.width(colWidth).clickable { vm.sortBy(c.ref) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text(c.name, Modifier.weight(1f, false), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+          Text(LocalColumns.current.view.show(c.name), Modifier.weight(1f, false), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
           if (sort != null) Icon(if (sort.descending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward, null, Modifier.size(14.dp))
         }
       }
@@ -594,7 +610,7 @@ internal fun ColumnsDialog(
           items(hidden) { c ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               Checkbox(checked = false, onCheckedChange = { order = order + c.ref })
-              Text(c.name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Text(LocalColumns.current.view.show(c.name), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
         }
@@ -625,7 +641,7 @@ private fun FilterDialog(columns: List<ColumnInfo>, onDismiss: () -> Unit, onAdd
         Text(stringResource(R.string.column), style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           FilterChip(selected = column.isAny, onClick = { column = ColumnRef.ANY }, label = { Text(stringResource(R.string.any_column)) })
-          for (c in columns) FilterChip(selected = column == c.ref, onClick = { column = c.ref }, label = { Text(c.name) })
+          for (c in columns) FilterChip(selected = column == c.ref, onClick = { column = c.ref }, label = { Text(LocalColumns.current.view.show(c.name)) })
         }
         Text(stringResource(R.string.condition), style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -744,7 +760,8 @@ fun FilesScreen(vm: AppViewModel, state: UiState, imports: ma.amin.aisearch.data
       Text(stringResource(R.string.columns_found), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
       @OptIn(ExperimentalLayoutApi::class)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (c in state.columns) AssistChip(onClick = {}, label = { Text(if (c.field != null) "${c.name} ✓" else c.name) })
+        for (c in state.columns) AssistChip(onClick = {}, label = { val shown = LocalColumns.current.view.show(c.name)
+          Text(if (c.field != null) "$shown ✓" else shown) })
       }
     }
   }
@@ -770,6 +787,10 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     item { Text(stringResource(R.string.tab_tools), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
     item { LanguagePicker() }
+    item {
+      val columns = LocalColumns.current
+      OutlinedButton(onClick = columns.edit) { Text(stringResource(R.string.columns_settings)) }
+    }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item { MemorySection(vm, state) }
     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
@@ -779,7 +800,7 @@ fun ToolsScreen(vm: AppViewModel, state: UiState) {
     item { Text(stringResource(R.string.duplicates_title), style = MaterialTheme.typography.titleMedium) }
     item {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (c in state.columns) FilterChip(selected = dupColumn == c.ref, onClick = { dupColumn = c.ref }, label = { Text(c.name) })
+        for (c in state.columns) FilterChip(selected = dupColumn == c.ref, onClick = { dupColumn = c.ref }, label = { Text(LocalColumns.current.view.show(c.name)) })
       }
     }
     item { Button(onClick = { vm.findDuplicates(dupColumn) }, enabled = !state.toolBusy && state.columns.isNotEmpty()) { Text(stringResource(R.string.find_duplicates)) } }

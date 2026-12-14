@@ -11,6 +11,7 @@ import ma.amin.aisearch.core.data.Gps
 import ma.amin.aisearch.core.data.MapData
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
+import ma.amin.aisearch.core.data.ColumnView
 import ma.amin.aisearch.core.data.ColumnRef
 import ma.amin.aisearch.core.data.ExportOutcome
 import ma.amin.aisearch.core.data.ExportRunner
@@ -138,6 +139,9 @@ class AminRepository(private val context: Context) {
     runCatching { it.query("PRAGMA wal_checkpoint(TRUNCATE)") {} }
     Unit
   }
+
+  /** Every column header of the imported files, for the column settings. */
+  suspend fun headers(): List<String> = locked { MeterWorkbookStore(it).columnNames(2000) }
 
   suspend fun columns(importIds: Set<Long>): List<ColumnInfo> = locked { engine(it).columns(importIds) }
 
@@ -392,8 +396,9 @@ class AminRepository(private val context: Context) {
   private fun build(db: Db, target: File, format: ExportFormat, request: ExportRequest, labels: MeterExportLabels, generatedAt: String): Int =
     run {
       val engine = engine(db)
-      val columns = request.columns.ifEmpty { engine.columns(request.filter.importIds).map { it.ref } }
-      val names = columns.map { it.label.ifBlank { it.field?.key ?: it.nameKey.orEmpty() } }
+      val view = ColumnView.current
+      val columns = request.columns.ifEmpty { engine.columns(request.filter.importIds).filter { view.isShown(it.name) }.map { it.ref } }
+      val names = columns.map { view.show(it.label.ifBlank { it.field?.key ?: it.nameKey.orEmpty() }) }
       val header = (if (request.includeSource) listOf(labels.file, labels.sheet, labels.row) else emptyList()) + names
       val (count, rows) = exportRows(db, request, columns, labels)
       target.outputStream().buffered(1 shl 16).use { stream ->
@@ -506,7 +511,7 @@ class AminRepository(private val context: Context) {
   /** Free bytes where the database lives. */
   fun freeBytes(): Long = runCatching { StatFs(context.noBackupFilesDir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
 
-  private fun engine(db: Db) = RecordQueryEngine(db, MeterWorkbookStore(db))
+  private fun engine(db: Db) = RecordQueryEngine(db, MeterWorkbookStore(db), ColumnView.current.notSearched)
 
   private suspend fun <T> locked(block: suspend (Db) -> T): T = withContext(Dispatchers.IO) {
     mutex.withLock { block(openDatabase()) }
