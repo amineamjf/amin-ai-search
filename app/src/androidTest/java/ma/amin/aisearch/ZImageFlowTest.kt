@@ -9,12 +9,17 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onLast
@@ -76,6 +81,7 @@ class ZImageFlowTest {
     val filter = IntentFilter(Intent.ACTION_GET_CONTENT).apply { addDataType("image/*"); addCategory(Intent.CATEGORY_OPENABLE) }
     val monitor = instrumentation.addMonitor(filter, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri)), true)
     compose.onNodeWithContentDescription(text(R.string.photo_read)).performClick()
+    compose.onNodeWithText(text(R.string.photo_choose)).performClick()
     compose.waitUntil(10_000) { monitor.hits > 0 }
     assertEquals(1, monitor.hits)
     instrumentation.removeMonitor(monitor)
@@ -170,5 +176,32 @@ class ZImageFlowTest {
     val sheet = java.util.zip.ZipFile(out).use { it.getInputStream(it.getEntry("xl/worksheets/sheet1.xml")).readBytes().toString(Charsets.UTF_8) }
     for (expected in listOf("CLIENT ALPHA", "CLIENT BTA", "base = CLIENT BETA", "0001001", "ZZZ999999")) assert(expected in sheet) { "missing in the file: $expected" }
     picture("saved")
+  }
+
+  /** The camera: the camera app is stood in for, and writes its picture through the address the app gave it. */
+  @Test fun e_aCameraPictureIsReadAndAMisreadNumberIsCorrectedByHand() {
+    val picture = photo("camera.png", listOf(listOf("Compteur 4S2A181458802" to 80f), listOf("Compteur 4S2A191459999" to 80f)))
+    val camera = object : Instrumentation.ActivityMonitor() {
+      override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+        if (intent.action != MediaStore.ACTION_IMAGE_CAPTURE) return null
+        @Suppress("DEPRECATION") val target = intent.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT)!!
+        app.contentResolver.openOutputStream(target)!!.use { out -> File(picture.path!!).inputStream().use { it.copyTo(out) } }
+        return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent())
+      }
+    }
+    instrumentation.addMonitor(camera)
+    compose.onNodeWithContentDescription(text(R.string.photo_read)).performClick()
+    compose.onNodeWithText(text(R.string.photo_take)).performClick()
+    waitFor(text(R.string.export_counts, 2, 2, 1, 0, 1, 0))
+    instrumentation.removeMonitor(camera)
+    compose.onNode(hasText(text(R.string.review_open, 2))).performScrollTo().performClick()
+    waitFor(text(R.string.review_attention, 1))
+    picture("review")
+    compose.onNode(hasText("4S2A191459999", substring = true) and hasClickAction()).performClick()
+    compose.onNodeWithTag("cell_value").performTextReplacement("4S2A191459902")
+    compose.onNodeWithText(text(R.string.review_apply)).performClick()
+    waitFor("CLIENT BETA")
+    waitFor(text(R.string.review_attention, 0))
+    picture("corrected")
   }
 }

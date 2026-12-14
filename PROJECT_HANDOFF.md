@@ -110,6 +110,11 @@
   chat card always failed, and imported workbooks got sheet names "Sheet1…". Files imported before keep those names until re-imported.
 * Not tested: real camera photos (tilt, shadows, small print), the Galaxy A06, handwriting.
 
+### Stage 10 — review, hand correction, camera (NOT tested on a phone)
+* `ReviewDialog.kt`: every row of an attached table's result (first 1000), colours of the file, filter "to check", tap a typed value to
+  correct it (re-looked-up; `ExportSpec.keep` stops "correct" from replacing it). Each card keeps its own attached rows.
+* Photo button: take a photo (camera app via FileProvider, `cache/photos/`) or choose one.
+
 ## Next
 * General interface polish (owner: the app looks primitive). Later: richer map/3D, MBTiles/GeoJSON import, field visit tools.
 

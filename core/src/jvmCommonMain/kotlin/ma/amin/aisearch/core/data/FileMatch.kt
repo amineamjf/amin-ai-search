@@ -73,7 +73,8 @@ object FileMatcher {
     val contractRef = ExportPlanner.resolve(ExportColumn.CONTRACT, plan.headers)
 
     // Wholly blank lines are not rows of the file; every other line is one output row.
-    val data = attached.drop(layout.firstDataRow).filter { r -> r.any { it.isNotBlank() } }
+    val entries = attached.withIndex().drop(layout.firstDataRow).filter { r -> r.value.any { it.isNotBlank() } }
+    val data = entries.map { it.value }
     val values = data.map { it.getOrNull(layout.keyColumn).orEmpty().trim() }
     val keys = values.map { MeterText.key(it) }.filter { it.isNotEmpty() }
 
@@ -92,7 +93,7 @@ object FileMatcher {
     }
     if (shown.isEmpty()) return ExportOutcome.MissingColumns(requested, plan.headers.take(6))
 
-    class Line(val cells: List<String>, val tone: Int, val note: String) // tone 0 ok, 1 verify, 2 not found
+    class Line(val cells: List<String>, val tone: Int, val note: String, var source: Int = -1) // tone 0 ok, 1 verify, 2 not found
 
     val seen = HashMap<String, Int>()
     var matched = 0
@@ -129,6 +130,7 @@ object FileMatcher {
           line = Line(listOf(value) + cells, tone, listOf(note, dupNote).filter { it.isNotEmpty() }.joinToString(" - "))
         }
       }
+      line.source = entries[i].index
       lines += line
     }
     check(lines.size == data.size) { "rows lost while matching" }
@@ -141,6 +143,7 @@ object FileMatcher {
         l.cells + l.note,
         fill = when (l.tone) { 1 -> ReportColors.VERIFY; 2 -> ReportColors.PROBLEM; else -> null },
         redText = if (l.tone == 2) setOf(observation) else emptySet(),
+        source = l.source,
         yellow = if (spec.highlightEmpty != null) (0 until l.cells.size).filter { l.cells[it].isEmpty() }.toSet() else emptySet(),
       )
     }
@@ -151,6 +154,7 @@ object FileMatcher {
     val result = ExportResult(
       spec = spec, fileBase = "Correspondance_compteurs", title = title, sheets = listOf(sheet), rowCount = rows.size, selectedRows = data.size,
       previewHeader = columns.map { it.label }, previewRows = rows.take(6).map { it.cells }, counts = counts, skippedColumns = skipped,
+      editable = listOf<Int?>(layout.keyColumn) + List(columns.size - 1) { null },
     )
     return ExportOutcome.Ready(result)
   }

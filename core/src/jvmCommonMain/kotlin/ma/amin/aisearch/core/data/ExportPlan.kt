@@ -28,6 +28,8 @@ class ExportResult(
   val skippedColumns: List<ExportColumn> = emptyList(),
   /** Duplicate groups that exist beyond the ones written. */
   val truncatedGroups: Int = 0,
+  /** For an attached table: per output column, the column of the attached table it comes from (null = not typed by the person). */
+  val editable: List<Int?> = emptyList(),
 ) {
   val sheetCount: Int get() = sheets.size
 
@@ -271,7 +273,18 @@ data class ExportPreview(
   val counts: FileMatchCounts? = null,
   val skipped: List<String> = emptyList(),
   val truncatedGroups: Int = 0,
+  /** Every line of an attached table's result (up to [REVIEW_ROWS]), to look through and correct before saving. */
+  val review: List<ReviewRow> = emptyList(),
+  val editable: List<Int?> = emptyList(),
 )
+
+const val REVIEW_ROWS = 1000
+
+/** [tone]: 0 found, 1 to verify, 2 not found. [fills]: the colour of completed or differing cells, as written in the file. */
+data class ReviewRow(val source: Int, val cells: List<String>, val tone: Int, val fills: Map<Int, String>) {
+  /** Something the person should look at: not a sure match, a difference, or an empty value (the observation column aside). */
+  val needsAttention get() = tone != 0 || ReportColors.DIFFERENT in fills.values || cells.dropLast(1).any { it.isEmpty() }
+}
 
 /** The state of a request on the screen. */
 sealed class ExportView {
@@ -289,6 +302,10 @@ fun ExportOutcome.toView(): ExportView = when (this) {
       title = result.title, header = result.previewHeader, rows = result.previewRows, rowCount = result.rowCount, selectedRows = result.selectedRows,
       sheetCount = result.sheetCount, fileBase = result.fileBase, format = result.spec.format ?: "xlsx", counts = result.counts,
       skipped = result.skippedColumns.map(ExportLook::label), truncatedGroups = result.truncatedGroups,
+      editable = result.editable,
+      review = if (result.counts == null) emptyList() else result.sheets.first().rows.take(REVIEW_ROWS).map {
+        ReviewRow(it.source, it.cells, if (it.fill == ReportColors.PROBLEM) 2 else if (it.fill == ReportColors.VERIFY) 1 else 0, it.cellFills)
+      }.toList(),
     ),
   )
   is ExportOutcome.NeedsFile -> ExportView.NeedsFile

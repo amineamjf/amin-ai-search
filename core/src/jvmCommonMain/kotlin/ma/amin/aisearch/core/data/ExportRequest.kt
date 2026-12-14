@@ -44,6 +44,8 @@ data class ExportSpec(
   val format: String? = null,
   /** Completing an attached table: replace the values that differ from the database (otherwise they are only marked). */
   val correct: Boolean = false,
+  /** Cells the person typed by hand (line of the attached table to column): correcting never replaces them. */
+  val keep: Set<Pair<Int, Int>> = emptySet(),
 )
 
 /**
@@ -158,6 +160,7 @@ object ExportInterpreter {
       kind = "complete_attached_file", intent = null, columns = ((before?.columns ?: emptyList()) + named).distinct(),
       format = formatOf(tok.filter { !inSet(it, setOf("excel", "اكسل", "اكسيل")) }) ?: before?.format,
       correct = before?.correct == true || tok.any { inSet(it, CORRECT_VERBS) },
+      keep = before?.keep ?: emptySet(),
     )
   }
 

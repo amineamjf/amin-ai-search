@@ -286,4 +286,13 @@
   <string name="table_counts">Filled from the database: %1$d cells (blue in Excel) · different: %2$d (orange)</string>
   <string name="photo_nothing">No number could be read on this photo. Take it closer, flat and sharp.</string>
   <string name="table_nothing">This file is empty.</string>
+  <string name="review_open">Review and edit rows (%1$d)</string>
+  <string name="review_all">All (%1$d)</string>
+  <string name="review_attention">To check (%1$d)</string>
+  <string name="review_hint">Tap a value marked ✎ to correct it: the line is looked up again.</string>
+  <string name="review_first_rows">Only the first %1$d rows are shown here; the file has them all.</string>
+  <string name="review_apply">Apply</string>
+  <string name="photo_take">Take a photo</string>
+  <string name="photo_choose">Choose a photo</string>
+  <string name="photo_no_camera">No camera app was found on this phone.</string>
 </resources>

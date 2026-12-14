@@ -283,4 +283,13 @@
   <string name="table_counts">Rempli depuis la base : %1$d cases (bleu dans Excel) · différentes : %2$d (orange)</string>
   <string name="photo_nothing">Aucun numéro lu sur cette photo. Prenez-la de près, à plat et nette.</string>
   <string name="table_nothing">Ce fichier est vide.</string>
+  <string name="review_open">Voir et corriger les lignes (%1$d)</string>
+  <string name="review_all">Toutes (%1$d)</string>
+  <string name="review_attention">À voir (%1$d)</string>
+  <string name="review_hint">Touchez une valeur marquée ✎ pour la corriger : la ligne est cherchée à nouveau.</string>
+  <string name="review_first_rows">Seules les %1$d premières lignes sont affichées ; le fichier les contient toutes.</string>
+  <string name="review_apply">Appliquer</string>
+  <string name="photo_take">Prendre une photo</string>
+  <string name="photo_choose">Choisir une photo</string>
+  <string name="photo_no_camera">Aucune application appareil photo trouvée.</string>
 </resources>

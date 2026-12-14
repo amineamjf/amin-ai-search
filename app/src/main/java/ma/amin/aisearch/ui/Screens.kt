@@ -1,5 +1,12 @@
 package ma.amin.aisearch.ui
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -206,9 +213,7 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
       IconButton(onClick = { tables.launch(arrayOf("*/*")) }, enabled = state.imports.isNotEmpty()) {
         Icon(Icons.Rounded.AttachFile, contentDescription = stringResource(R.string.table_attach), tint = MaterialTheme.colorScheme.primary)
       }
-      IconButton(onClick = { photos.launch("image/*") }, enabled = state.imports.isNotEmpty()) {
-        Icon(Icons.Rounded.PhotoCamera, contentDescription = stringResource(R.string.photo_read), tint = MaterialTheme.colorScheme.primary)
-      }
+      PhotoButton(enabled = state.imports.isNotEmpty(), onChoose = { photos.launch("image/*") }, onTaken = { vm.readImages(listOf(it), photoLabel) })
       OutlinedTextField(
         value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
         placeholder = { Text(stringResource(R.string.ask_hint)) }, maxLines = 3,
@@ -218,6 +223,39 @@ fun AskScreen(vm: AppViewModel, state: UiState) {
       IconButton(onClick = { send() }, enabled = text.isNotBlank()) {
         Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = stringResource(R.string.send), tint = MaterialTheme.colorScheme.primary)
       }
+    }
+  }
+}
+
+/** Photos of bills, meters or tables: taken now with the phone's camera app, or chosen from the gallery. */
+@Composable
+private fun PhotoButton(enabled: Boolean, onChoose: () -> Unit, onTaken: (Uri) -> Unit) {
+  val context = LocalContext.current
+  var open by remember { mutableStateOf(false) }
+  // one fixed file of the cache, so the answer is still found if Android rebuilt the screen while the camera was open
+  fun photo(): Uri {
+    val file = File(File(context.cacheDir, "photos").apply { mkdirs() }, "photo.jpg")
+    return FileProvider.getUriForFile(context, context.packageName + ".share", file)
+  }
+  val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) onTaken(photo()) }
+  val noCamera = stringResource(R.string.photo_no_camera)
+  Box {
+    IconButton(onClick = { open = true }, enabled = enabled) {
+      Icon(Icons.Rounded.PhotoCamera, contentDescription = stringResource(R.string.photo_read), tint = MaterialTheme.colorScheme.primary)
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+      DropdownMenuItem(
+        text = { Text(stringResource(R.string.photo_take)) },
+        onClick = {
+          open = false
+          try {
+            camera.launch(photo())
+          } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, noCamera, Toast.LENGTH_LONG).show()
+          }
+        },
+      )
+      DropdownMenuItem(text = { Text(stringResource(R.string.photo_choose)) }, onClick = { open = false; onChoose() })
     }
   }
 }

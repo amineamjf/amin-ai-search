@@ -84,6 +84,19 @@ class TableCompleteTest {
     assertTrue(rows[1].cells.last().contains("ancien: CLIENT BTA"))
   }
 
+  @Test fun aCellTypedByHandIsLookedUpAgainAndNeverOverwritten() {
+    val typed = listOf(listOf("N° Compteur", "Nom"), listOf("", ""), listOf("4S2A19145990Z", ""), listOf("4S2A181458802", "MY NAME"))
+    val spec = ExportSpec(kind = "complete_attached_file", intent = null, correct = true, keep = setOf(3 to 1))
+    val view = ExportRunner.build(engine, store, spec, emptySet(), typed).toView() as ExportView.Ready
+    // the blank line is skipped, and each row still knows its line in the attached table
+    assertEquals(listOf(2, 3), view.preview.review.map { it.source })
+    assertEquals(2, view.preview.review[0].tone)
+    assertEquals("MY NAME", view.preview.review[1].cells[1])
+    assertEquals(listOf(0, 1), view.preview.editable.filterNotNull())
+    val fixed = typed.toMutableList().also { it[2] = listOf("4S2A191459902", "") }
+    assertEquals("CLIENT BETA", complete(fixed, spec).previewRows[0][1])
+  }
+
   @Test fun aFileWithoutContractOrMeterIsReported() {
     val spec = ExportSpec(kind = "complete_attached_file", intent = null)
     assertTrue(ExportRunner.build(engine, store, spec, emptySet(), listOf(listOf("a", "b"), listOf("c", "d"))) is ExportOutcome.NoKeyColumn)

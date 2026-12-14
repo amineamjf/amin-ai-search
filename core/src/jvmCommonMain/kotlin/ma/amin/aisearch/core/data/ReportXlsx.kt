@@ -32,6 +32,8 @@ class ReportRow(
   val bold: Boolean = false,
   /** Cells with a fill of their own (a completed or differing value), over the row's colour. */
   val cellFills: Map<Int, String> = emptyMap(),
+  /** For a row built from an attached table: the index of its line there, so it can be corrected by hand. */
+  val source: Int = -1,
 )
 
 /** A sheet written row by row ([rows] is read once). [total] is an optional bold last row with a top border. */

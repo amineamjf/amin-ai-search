@@ -70,6 +70,8 @@ data class ExportCard(
   val undone: Boolean = false,
   val saving: Boolean = false,
   val savedRows: Int? = null,
+  /** The attached table of this card (with the person's corrections): what is previewed and saved. */
+  val rows: List<List<String>>? = null,
   /** The attached file had this many lines (a request about a file the person attaches). */
   val fileLines: Int? = null,
 )
@@ -288,9 +290,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   fun completeCard(entryId: Long, correct: Boolean) {
     val card = _state.value.chat.firstOrNull { it.id == entryId }?.export ?: return
     val spec = card.spec.copy(kind = "complete_attached_file", key = null, correct = correct)
+    attachedRows = card.rows
     lastExport?.let { exportHistory.addLast(it) }
     lastExport = spec
     startExport(entryId, spec, undone = false)
+  }
+
+  /** The person typed the right value of a cell (a number the photo misread...): the table is looked up again. */
+  fun editCell(entryId: Long, source: Int, column: Int, value: String) {
+    val card = _state.value.chat.firstOrNull { it.id == entryId }?.export ?: return
+    val at = (card.view as? ExportView.Ready)?.preview?.editable?.getOrNull(column) ?: return
+    val rows = card.rows?.toMutableList() ?: return
+    val line = rows.getOrNull(source)?.toMutableList() ?: return
+    while (line.size <= at) line.add("")
+    line[at] = value.trim()
+    rows[source] = line
+    // a completed table keeps the output columns of the attached one in place, so (line, column) names the typed cell
+    val spec = card.spec.copy(keep = card.spec.keep + (source to at))
+    attachedRows = rows
+    lastExport = spec
+    // the old preview stays on screen while the new one is computed
+    updateChat(entryId) { it.copy(export = card.copy(spec = spec, rows = rows, savedRows = null, saving = true)) }
+    viewModelScope.launch {
+      try {
+        val view = repository.prepareExport(spec, _state.value.selected, rows)
+        updateChat(entryId) { it.copy(export = it.export?.copy(view = view, saving = false)) }
+      } catch (c: CancellationException) {
+        throw c
+      } catch (t: Throwable) {
+        updateChat(entryId) { it.copy(export = it.export?.copy(saving = false)) }
+        message(R_ERROR_EXPORT, t)
+      }
+    }
   }
 
   fun clearChat() {
@@ -310,7 +341,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   /** Builds the preview of [spec] (nothing is written) and shows it in the entry [id]. */
   private fun startExport(id: Long, spec: ExportSpec, undone: Boolean) {
     val rows = attachedRows.takeIf { spec.kind != "export" }
-    updateChat(id) { it.copy(loading = false, export = ExportCard(spec, undone = undone, fileLines = rows?.size)) }
+    updateChat(id) { it.copy(loading = false, export = ExportCard(spec, undone = undone, rows = rows, fileLines = rows?.size)) }
     viewModelScope.launch {
       try {
         val view = repository.prepareExport(spec, _state.value.selected, rows)
@@ -332,7 +363,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val rows = repository.readTable(uri)
         attachedRows = rows
         val view = repository.prepareExport(card.spec, _state.value.selected, rows)
-        updateChat(entryId) { it.copy(export = card.copy(view = view, fileLines = rows.size)) }
+        updateChat(entryId) { it.copy(export = card.copy(view = view, rows = rows, fileLines = rows.size)) }
       } catch (c: CancellationException) {
         throw c
       } catch (t: Throwable) {
@@ -348,7 +379,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     updateChat(entryId) { it.copy(export = card.copy(saving = true)) }
     viewModelScope.launch {
       try {
-        val saved = repository.saveExport(uri, card.spec, _state.value.selected, attachedRows.takeIf { card.spec.kind != "export" }, labels, generatedAt)
+        val saved = repository.saveExport(uri, card.spec, _state.value.selected, card.rows, labels, generatedAt)
         updateChat(entryId) { it.copy(export = card.copy(saving = false, savedRows = saved.rows)) }
         _state.update { it.copy(message = UiMessage(R_EXPORTED, listOf(saved.rows))) }
       } catch (c: CancellationException) {

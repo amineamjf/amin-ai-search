@@ -37,29 +37,29 @@ object TableCompleter {
     return MeterField.detect(header)?.let { BY_FIELD[it] }
   }
 
-  private class Table(val labels: List<String>, val columns: List<ExportColumn?>, val data: List<List<String>>)
+  private class Table(val labels: List<String>, val columns: List<ExportColumn?>, val data: List<IndexedValue<List<String>>>)
 
   private fun table(rows: List<List<String>>): Table? {
-    val filled = rows.filter { r -> r.any { it.isNotBlank() } }
+    val filled = rows.withIndex().filter { r -> r.value.any { it.isNotBlank() } }
     if (filled.isEmpty()) return null
     var header = -1
     var columns: List<ExportColumn?> = emptyList()
-    for ((i, row) in filled.take(10).withIndex()) {
+    for ((i, row) in filled.take(10).map { it.value }.withIndex()) {
       val seen = HashSet<ExportColumn>()
       val found = row.map { h -> columnOf(h)?.takeIf { seen.add(it) } }
       if (ExportColumn.METER in seen || ExportColumn.CONTRACT in seen) { header = i; columns = found; break }
     }
     val data = filled.drop(header + 1)
     if (data.isEmpty()) return null
-    val width = maxOf(data.maxOf { it.size }, if (header >= 0) filled[header].size else 0)
+    val width = maxOf(data.maxOf { it.value.size }, if (header >= 0) filled[header].value.size else 0)
     if (header < 0) {
       // no header: the column of meter numbers is recognised from its values
-      val layout = FileMatcher.layout(filled) ?: return null
+      val layout = FileMatcher.layout(filled.map { it.value }) ?: return null
       val body = filled.drop(layout.firstDataRow)
       val cols = List(width) { if (it == layout.keyColumn) ExportColumn.METER else null }
       return Table(List(width) { cols[it]?.let(ExportLook::label) ?: "Colonne ${it + 1}" }, cols, body)
     }
-    val labels = List(width) { filled[header].getOrNull(it)?.trim().orEmpty().ifEmpty { "Colonne ${it + 1}" } }
+    val labels = List(width) { filled[header].value.getOrNull(it)?.trim().orEmpty().ifEmpty { "Colonne ${it + 1}" } }
     return Table(labels, List(width) { columns.getOrNull(it) }, data)
   }
 
@@ -115,7 +115,7 @@ object TableCompleter {
     } else emptyList()
 
     fun cell(row: List<String>, at: Int) = if (at < 0) "" else tidy(row.getOrNull(at).orEmpty(), table.columns[at])
-    fun keys(at: Int) = table.data.map { MeterText.key(cell(it, at)) }.filter { it.isNotEmpty() }
+    fun keys(at: Int) = table.data.map { MeterText.key(cell(it.value, at)) }.filter { it.isNotEmpty() }
     val byMeter = if (meterAt >= 0 && resolve(ExportColumn.METER)) FileMatcher.lookup(engine, store, refs.getValue(ExportColumn.METER), importIds, keys(meterAt)) else emptyMap()
     val byContract = if (contractAt >= 0 && resolve(ExportColumn.CONTRACT)) FileMatcher.lookup(engine, store, refs.getValue(ExportColumn.CONTRACT), importIds, keys(contractAt)) else emptyMap()
 
@@ -129,7 +129,8 @@ object TableCompleter {
     val width = table.labels.size
     val rows = ArrayList<ReportRow>()
     val missed = ArrayList<ReportRow>()
-    for ((i, row) in table.data.withIndex()) {
+    for ((i, entry) in table.data.withIndex()) {
+      val row = entry.value
       val meter = MeterText.key(cell(row, meterAt))
       val contract = MeterText.key(cell(row, contractAt))
       val notes = ArrayList<String>()
@@ -169,7 +170,7 @@ object TableCompleter {
                 differences++
                 fills[c] = ReportColors.DIFFERENT
                 val label = if (c < width) table.labels[c] else ExportLook.label(column)
-                if (spec.correct && !onlyByContract) { cells[c] = base; notes += "$label corrige (ancien: $mine)" } else notes += "$label: base = $base"
+                if (spec.correct && !onlyByContract && (entry.index to c) !in spec.keep) { cells[c] = base; notes += "$label corrige (ancien: $mine)" } else notes += "$label: base = $base"
               }
             }
           }
@@ -180,6 +181,7 @@ object TableCompleter {
         fill = when (tone) { 1 -> ReportColors.VERIFY; 2 -> ReportColors.PROBLEM; else -> null },
         redText = if (tone == 2) setOf(cells.size) else emptySet(),
         cellFills = fills,
+        source = entry.index,
       )
       if (tone == 2 && spec.notFoundLastRed) missed += line else rows += line
     }
@@ -195,6 +197,7 @@ object TableCompleter {
       spec = spec, fileBase = "Tableau_complete", title = title, sheets = listOf(ReportSheet("Tableau", title, columns, rows.size, rows.asSequence())),
       rowCount = rows.size, selectedRows = table.data.size, previewHeader = columns.map { it.label }, previewRows = rows.take(6).map { it.cells },
       counts = FileMatchCounts(table.data.size, rows.size, matched, verify, notFound, duplicates, completed, differences), skippedColumns = skipped,
+      editable = List(width) { it } + List(added.size + 1) { null },
     )
     return ExportOutcome.Ready(result)
   }

@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,6 +57,10 @@ fun ExportCardView(vm: AppViewModel, entryId: Long, card: ExportCard) {
     if (uri != null) vm.attachExportFile(entryId, uri)
   }
 
+  var reviewing by rememberSaveable(entryId) { mutableStateOf(false) }
+  val reviewed = (card.view as? ExportView.Ready)?.preview
+  if (reviewing && reviewed != null) ReviewDialog(vm, entryId, card, reviewed) { reviewing = false }
+
   Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(stringResource(R.string.export_card_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -73,6 +81,9 @@ fun ExportCardView(vm: AppViewModel, entryId: Long, card: ExportCard) {
         is ExportView.Ready -> {
           val p = view.preview
           Preview(p)
+          if (p.review.isNotEmpty()) {
+            OutlinedButton(onClick = { reviewing = true }) { Text(stringResource(R.string.review_open, p.review.size)) }
+          }
           val format = ExportFormat.entries.firstOrNull { it.extension == p.format } ?: ExportFormat.XLSX
           if (p.rowCount == 0) {
             Text(stringResource(R.string.export_empty))

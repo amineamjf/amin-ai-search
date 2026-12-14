@@ -283,4 +283,13 @@
   <string name="table_counts">خانات أُكملت من القاعدة: %1$d (بالأزرق في Excel) · مختلفة: %2$d (بالبرتقالي)</string>
   <string name="photo_nothing">لم أستطع قراءة أي رقم في هذه الصورة. صوّرها عن قرب، مستوية وواضحة.</string>
   <string name="table_nothing">هذا الملف فارغ.</string>
+  <string name="review_open">مراجعة وتصحيح الأسطر (%1$d)</string>
+  <string name="review_all">الكل (%1$d)</string>
+  <string name="review_attention">تحتاج مراجعة (%1$d)</string>
+  <string name="review_hint">اضغط على قيمة عليها ✎ لتصحيحها، فيُعاد البحث عن السطر.</string>
+  <string name="review_first_rows">تظهر هنا %1$d سطر الأولى فقط، والملف يحتويها كلها.</string>
+  <string name="review_apply">تطبيق</string>
+  <string name="photo_take">التقاط صورة</string>
+  <string name="photo_choose">اختيار صورة</string>
+  <string name="photo_no_camera">لا يوجد تطبيق كاميرا في هذا الهاتف.</string>
 </resources>
