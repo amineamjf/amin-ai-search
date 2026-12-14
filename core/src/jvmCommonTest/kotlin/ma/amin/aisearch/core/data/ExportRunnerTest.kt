@@ -57,7 +57,7 @@ class ExportRunnerTest {
   @Test fun r1ListsCustomersWithoutPhoneInOneCommuneWithOnlyTheNamedColumns() {
     val result = ready(say(r1))
     assertEquals(listOf("Nom", "Adresse", "Latitude", "Longitude"), result.previewHeader)
-    // Sidi Kacem has 4 rows; 0001001 has a phone, 0001007 has a mobile: two have none (0001002, 0001006)
+    // Sidi Kacem has 4 rows; 0001001 has a phone, 0001007 has a mobile (both columns count): two have none (0001002, 0001006)
     assertEquals(2, result.rowCount)
     assertEquals(listOf("CLIENT BETA", "CLIENT ZETA"), result.previewRows.map { it[0] }.sorted())
   }
@@ -114,6 +114,7 @@ class ExportRunnerTest {
 
   @Test fun r4FilterByBrandAndDnSortedByTourWithMapsLink() {
     val spec = ExportSpec(
+      columns = listOf(ExportColumn.CONTRACT, ExportColumn.BRAND, ExportColumn.DN, ExportColumn.TOUR),
       conditions = listOf(ExportCondition(ExportColumn.BRAND, "equals", "MARQUE1"), ExportCondition(ExportColumn.DN, "equals", "15")),
       sort = listOf(ExportColumn.TOUR to false), extraColumns = listOf(ExportColumn.MAPS_LINK),
     )

@@ -143,12 +143,24 @@ class ExportPlan(
 
   fun ref(c: ExportColumn): ColumnRef = refs.getValue(c)
 
-  fun conditions(): List<Condition> = spec.conditions.map { c ->
-    val r = ref(c.column)
-    when (c.op) {
-      "empty" -> Condition(r, CondOp.EMPTY)
-      "not_empty" -> Condition(r, CondOp.NOT_EMPTY)
-      else -> Condition(r, CondOp.EQUALS, c.value.orEmpty())
+  /** Every phone column of the files (a database often has a landline and a mobile column): "no phone" means all of them are empty. */
+  private fun phoneRefs(): List<ColumnRef> {
+    val main = ref(ExportColumn.PHONE)
+    val more = headers.filter {
+      val k = MeterText.key(it)
+      MeterField.detect(it) == MeterField.PHONE || k.contains("portable") || k.contains("mobile") || k.contains("gsm") || k.startsWith("notel")
+    }.map { ColumnRef.named(it) }
+    return (listOf(main) + more).distinct()
+  }
+
+  fun conditions(): List<Condition> = spec.conditions.flatMap { c ->
+    val refsOf = if (c.column == ExportColumn.PHONE && c.op == "empty") phoneRefs() else listOf(ref(c.column))
+    refsOf.map { r ->
+      when (c.op) {
+        "empty" -> Condition(r, CondOp.EMPTY)
+        "not_empty" -> Condition(r, CondOp.NOT_EMPTY)
+        else -> Condition(r, CondOp.EQUALS, c.value.orEmpty())
+      }
     }
   }
 
