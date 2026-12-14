@@ -102,6 +102,13 @@ class TableCompleteTest {
     assertEquals("export", ExportInterpreter.understand("exporte la liste complète des clients de Zirara")?.kind)
   }
 
+  @Test fun theCompletedWorkbookIsWrittenAndReadBack() {
+    val result = complete(table)
+    val file = File(dir, "out.xlsx")
+    file.outputStream().use { ReportXlsx.write(result.sheets, it) }
+    ReportXlsx.verify(file, result.sheets, ma.amin.aisearch.core.xlsx.ZipFixtures.parser)
+  }
+
   private fun words(vararg line: Pair<String, Float>, y: Float) = line.map { (t, x) -> OcrWord(t, x, y, x + t.length * 14f, y + 30f) }
 
   @Test fun aPhotographedTableIsRebuiltFromWordPositions() {

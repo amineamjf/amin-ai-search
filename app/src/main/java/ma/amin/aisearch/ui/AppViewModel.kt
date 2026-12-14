@@ -355,6 +355,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         throw c
       } catch (t: Throwable) {
         updateChat(entryId) { it.copy(export = card.copy(saving = false)) }
+        android.util.Log.w("AminExport", "export card not saved", t)
         message(R_ERROR_EXPORT, t)
       }
     }

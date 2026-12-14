@@ -11,5 +11,5 @@ adb logcat -d -s SHOT:I | sed -n 's/.*SHOT *: //p' > shots.txt
 echo "=== SHOTS ==="; cat shots.txt; echo "=== END SHOTS ==="
 echo "=== RESULTS ==="
 find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -v '^\s*$' | head -150
-if [ "$STATUS" -ne 0 ]; then adb logcat -d -s TestRunner:* AndroidRuntime:E | tail -80; fi
+if [ "$STATUS" -ne 0 ]; then adb logcat -d -s TestRunner:* AndroidRuntime:E AminExport:W | grep -m60 -A25 AminExport; adb logcat -d -s TestRunner:* AndroidRuntime:E | tail -80; fi
 exit $STATUS
