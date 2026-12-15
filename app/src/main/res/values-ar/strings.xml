@@ -328,4 +328,6 @@
   <string name="card_chips">الماركة والقطر والجولة</string>
   <string name="card_source">الملف ورقم السطر</string>
   <string name="not_recorded">غير مسجل</string>
+  <string name="card_saved">حُفظت الصورة في المعرض (Pictures/Amin AI) ونُسخت للّصق</string>
+  <string name="card_copied">نُسخت الصورة</string>
 </resources>

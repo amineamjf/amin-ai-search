@@ -331,4 +331,6 @@
   <string name="card_chips">Brand, diameter, tour</string>
   <string name="card_source">File and row</string>
   <string name="not_recorded">Not recorded</string>
+  <string name="card_saved">Picture saved in the gallery (Pictures/Amin AI) and copied</string>
+  <string name="card_copied">Picture copied</string>
 </resources>

@@ -328,4 +328,6 @@
   <string name="card_chips">Marque, diamètre, tournée</string>
   <string name="card_source">Fichier et ligne</string>
   <string name="not_recorded">Non renseigné</string>
+  <string name="card_saved">Image enregistrée dans la galerie (Pictures/Amin AI) et copiée</string>
+  <string name="card_copied">Image copiée</string>
 </resources>

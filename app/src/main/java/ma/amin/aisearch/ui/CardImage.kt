@@ -13,6 +13,7 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.content.FileProvider
+import ma.amin.aisearch.R
 import java.io.File
 import ma.amin.aisearch.core.data.ReportTheme
 
@@ -30,6 +31,7 @@ data class CardContent(
 
 private const val WIDTH = 1080
 private const val PAD = 56
+private const val QUALITY = 2
 
 /** The card drawn as a picture, with Android's own text layout so Arabic is shaped and aligned correctly. */
 fun renderCard(content: CardContent, rtl: Boolean): Bitmap {
@@ -121,8 +123,10 @@ fun renderCard(content: CardContent, rtl: Boolean): Bitmap {
   }
 
   val height = (parts.sumOf { it.height } + PAD / 2).coerceIn(PAD, 8000)
-  val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
+  // Drawn at twice the layout size, so the picture stays sharp when it is opened full screen or sent to others.
+  val bitmap = Bitmap.createBitmap(WIDTH * QUALITY, height * QUALITY, Bitmap.Config.ARGB_8888)
   val canvas = Canvas(bitmap)
+  canvas.scale(QUALITY.toFloat(), QUALITY.toFloat())
   canvas.drawColor(Color.WHITE)
   var y = 0f
   for (part in parts) {
@@ -132,12 +136,37 @@ fun renderCard(content: CardContent, rtl: Boolean): Bitmap {
   return bitmap
 }
 
-/** Offers the card picture to the app the person chooses. Only this one file is readable by it. */
+/**
+ * The card picture, in one tap: saved in the phone's gallery (Pictures/Amin AI), copied so it can be pasted in a message, and offered
+ * to the app the person chooses. Every picture has its own name, so no app shows an older one.
+ */
 fun shareCardImage(context: Context, content: CardContent, rtl: Boolean) {
-  val folder = File(context.cacheDir, "share").apply { mkdirs() }
-  val file = File(folder, "card.png")
-  file.outputStream().use { renderCard(content, rtl).compress(Bitmap.CompressFormat.PNG, 100, it) }
-  val uri = FileProvider.getUriForFile(context, context.packageName + ".share", file)
+  val bitmap = renderCard(content, rtl)
+  val name = "Amin_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.ROOT).format(java.util.Date()) + ".png"
+  val values = android.content.ContentValues().apply {
+    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+    if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Amin AI")
+  }
+  val saved: android.net.Uri? = runCatching {
+    // Below Android 10 writing to the gallery needs a permission the app does not ask for: the shared copy below is used instead.
+    if (android.os.Build.VERSION.SDK_INT < 29) null
+    else context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)?.also { uri ->
+      context.contentResolver.openOutputStream(uri)!!.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+  }.getOrNull()
+  val uri = saved ?: run {
+    val folder = File(context.cacheDir, "share").apply { mkdirs() }
+    folder.listFiles()?.filter { it.name.startsWith("Amin_") }?.forEach { it.delete() }
+    val file = File(folder, name)
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    FileProvider.getUriForFile(context, context.packageName + ".share", file)
+  }
+  runCatching {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "card", uri))
+  }
+  android.widget.Toast.makeText(context, context.getString(if (saved != null) R.string.card_saved else R.string.card_copied), android.widget.Toast.LENGTH_SHORT).show()
   val send = Intent(Intent.ACTION_SEND).setType("image/png")
     .putExtra(Intent.EXTRA_STREAM, uri)
     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
