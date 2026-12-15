@@ -70,9 +70,46 @@ object FileMatcher {
     else -> true
   }
 
+  /**
+   * Finds the key column by what its VALUES are in the database, whatever its header says (or when it has none): the column whose
+   * values hit the most meter numbers (or contract numbers). Returns null when no column hits anything.
+   */
+  private fun detectByData(engine: RecordQueryEngine, store: MeterWorkbookStore, plan: ExportPlan, importIds: Set<Long>, rows: List<List<String>>): Layout? {
+    val meterRef = ExportPlanner.resolve(ExportColumn.METER, plan.headers)
+    val contractRef = ExportPlanner.resolve(ExportColumn.CONTRACT, plan.headers)
+    val sample = rows.filter { r -> r.any { it.isNotBlank() } }.take(60)
+    val width = sample.maxOfOrNull { it.size } ?: return null
+    var best: Layout? = null
+    var bestHits = 0
+    for (c in 0 until minOf(width, 30)) {
+      val keys = sample.map { MeterText.key(it.getOrNull(c).orEmpty()) }.filter { it.length >= 3 }.distinct()
+      if (keys.isEmpty()) continue
+      for ((ref, isContract) in listOf(meterRef to false, contractRef to true)) {
+        if (ref == null) continue
+        val hits = lookup(engine, store, ref, importIds, keys).size
+        if (hits > bestHits) {
+          bestHits = hits
+          // the first line is a header when its cell in this column is not a hit
+          val firstKey = MeterText.key(sample.first().getOrNull(c).orEmpty())
+          val firstHit = firstKey.isNotEmpty() && lookup(engine, store, ref, importIds, listOf(firstKey)).isNotEmpty()
+          val start = rows.indexOf(sample.first()) + if (firstHit) 0 else 1
+          best = Layout(c, start, isContract)
+        }
+      }
+    }
+    return best
+  }
+
   fun build(engine: RecordQueryEngine, store: MeterWorkbookStore, plan: ExportPlan, importIds: Set<Long>, attached: List<List<String>>): ExportOutcome {
     val spec = plan.spec
-    val layout = layout(attached) ?: return ExportOutcome.NoKeyColumn(spec)
+    // The header names are only a hint: when the named column finds nothing in the database, the data decides.
+    val byHeader = layout(attached)
+    val headerHits = byHeader?.let { l ->
+      val ref = if (l.contract) ExportPlanner.resolve(ExportColumn.CONTRACT, plan.headers) else ExportPlanner.resolve(ExportColumn.METER, plan.headers)
+      val keys = attached.drop(l.firstDataRow).take(60).map { MeterText.key(it.getOrNull(l.keyColumn).orEmpty()) }.filter { it.length >= 3 }.distinct()
+      if (ref == null || keys.isEmpty()) 0 else lookup(engine, store, ref, importIds, keys).size
+    } ?: 0
+    val layout = (if (headerHits == 0) detectByData(engine, store, plan, importIds, attached) else null) ?: byHeader ?: return ExportOutcome.NoKeyColumn(spec)
     val contractRef = ExportPlanner.resolve(ExportColumn.CONTRACT, plan.headers)
     val keyColumn = if (layout.contract) ExportColumn.CONTRACT else ExportColumn.METER
     val meterRef = (if (layout.contract) contractRef else plan.refs[ExportColumn.METER] ?: ExportPlanner.resolve(ExportColumn.METER, plan.headers))

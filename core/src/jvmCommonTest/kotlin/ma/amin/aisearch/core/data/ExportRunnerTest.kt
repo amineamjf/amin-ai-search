@@ -245,4 +245,16 @@ class ExportRunnerTest {
     assertEquals(2, result.counts!!.matched)
     assertEquals(1, result.counts!!.notFound)
   }
+
+  @Test fun theKeyColumnIsFoundFromItsValuesWhateverTheHeaderSays() {
+    val table = listOf(listOf("Ref", "Note", "x"), listOf("a", "4S2A181458802", "1"), listOf("b", "0001003", "2"), listOf("c", "nope", "3"))
+    val result = ready(ExportSpec(kind = "match_attached_file", intent = null, key = ExportColumn.METER), table)
+    val rows = result.sheets.single().rows.map { it.cells }.toList()
+    assertEquals(3, rows.size)
+    assertEquals(2, result.counts!!.matched + result.counts!!.toVerify)
+    assertEquals(1, result.counts!!.notFound)
+    // no header at all
+    val bare = listOf(listOf("4S2A191459902"), listOf("4S2A181467302"))
+    assertEquals(2, ready(ExportSpec(kind = "match_attached_file", intent = null, key = ExportColumn.METER), bare).counts!!.matched)
+  }
 }
