@@ -49,6 +49,9 @@ data class ExportSpec(
   /** For an attached file: database columns named or ticked by their own header, and "every column". */
   val headers: List<String> = emptyList(),
   val allColumns: Boolean = false,
+  /** Remplacements file: only the rows of this month (1-12), and only those after this ISO date (the last delivery). */
+  val month: Int? = null,
+  val newerThan: String? = null,
 )
 
 /**

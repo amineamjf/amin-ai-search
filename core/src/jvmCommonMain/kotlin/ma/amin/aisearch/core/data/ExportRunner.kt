@@ -24,7 +24,7 @@ object ExportRunner {
     if (spec.kind == "match_attached_file" || spec.kind == "complete_attached_file") {
       if (attached == null) return ExportOutcome.NeedsFile(spec)
       return if (spec.kind == "complete_attached_file") TableCompleter.build(engine, store, plan, importIds, attached)
-      else FileMatcher.build(engine, store, plan, importIds, attached)
+      else RemplacementBuilder.build(engine, store, plan, importIds, attached) ?: FileMatcher.build(engine, store, plan, importIds, attached)
     }
 
     val filter = RecordFilter(plan.conditions(), importIds)

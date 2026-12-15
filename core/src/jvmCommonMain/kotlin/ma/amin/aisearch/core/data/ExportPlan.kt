@@ -32,6 +32,8 @@ class ExportResult(
   val editable: List<Int?> = emptyList(),
   /** What was understood of an attached file: its size, the key column found and how, shown to the person. */
   val diagnosis: String = "",
+  /** The latest date (ISO) of a Remplacements file, kept so the next file can ask for the newer rows only. */
+  val newestDate: String = "",
 ) {
   val sheetCount: Int get() = sheets.size
 

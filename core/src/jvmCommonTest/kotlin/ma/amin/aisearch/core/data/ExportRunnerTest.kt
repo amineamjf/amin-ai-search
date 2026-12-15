@@ -257,4 +257,43 @@ class ExportRunnerTest {
     val bare = listOf(listOf("4S2A191459902"), listOf("4S2A181467302"))
     assertEquals(2, ready(ExportSpec(kind = "match_attached_file", intent = null, key = ExportColumn.METER), bare).counts!!.matched)
   }
+
+  private val remplHeader = listOf("Numéro contrat", "Nom client", "Adresse", "Commune", "Ancien compteur", "Index dépose", "Nouveau compteur", "Index initial", "Type compteur", "DN", "Plomb", "Latitude", "Longitude", "Position", "Date", "Heure", "Agent", "État", "Observation")
+  private fun remplRow(contract: String, old: String, new: String, date: String, time: String, lat: String = "", lon: String = "") =
+    listOf(contract, "", "", "", old, "100", new, "0", "", "15", "Oui", lat, lon, "", date, time, "", "Terminé", "")
+
+  @Test fun aRemplacementsFileBecomesTheFixedCleanLayoutCompletedFromTheDatabase() {
+    val table = listOf(remplHeader,
+      remplRow("", "4S2A191459902", "2615000001", "2026-11-20", "10:00"),       // contract found from the old meter
+      remplRow("0001003", "17", "2615000002", "2026-11-05", "09:00", "34.5", "-5.5"), // the file's own contract and GPS
+      remplRow("", "4S2A181458802", "2615000003", "2026-12-04", "08:00"),         // two candidates in the database
+      remplRow("", "NOPE99999", "2615000004", "2026-11-21", "11:00"))             // not found
+    val spec = ExportSpec(kind = "match_attached_file", intent = null, key = ExportColumn.METER)
+    val all = ready(spec, table)
+    assertEquals(listOf("N°", "Contrat", "Nom client", "UR", "Adresse", "Categorie", "Commune", "Agence", "Ancien compteur", "Index depose", "Nouveau compteur", "Index initial", "Marque", "Modele", "DN", "Plomb", "Date", "Heure", "Latitude", "Longitude", "Position", "Observation"), all.previewHeader)
+    assertEquals(4, all.rowCount)
+    val rows = all.sheets.single().rows.map { it.cells }.toList()
+    val h = all.previewHeader
+    // sorted by date then time
+    assertEquals(listOf("05/11/2026", "20/11/2026", "21/11/2026", "04/12/2026"), rows.map { it[h.indexOf("Date")] })
+    assertEquals("CLIENT GAMMA", rows[0][h.indexOf("Nom client")])
+    assertEquals("34.5", rows[0][h.indexOf("Latitude")])
+    assertEquals("0001002", rows[1][h.indexOf("Contrat")])
+    assertEquals("Contrat retrouve via le compteur", rows[1][h.indexOf("Observation")].substringBefore(" - GPS"))
+    assertEquals("HAY TEST 2", rows[1][h.indexOf("Adresse")])
+    assertTrue(rows[3][h.indexOf("Observation")].startsWith("A verifier"))
+    assertEquals(1, all.counts!!.notFound)
+    // only the month asked for
+    val november = ready(spec.copy(month = 11), table)
+    assertEquals(3, november.rowCount)
+    // only what is newer than the last delivery
+    assertEquals(2, ready(spec.copy(newerThan = "2026-11-20"), table).rowCount)
+  }
+
+  @Test fun theMonthAndTheNewerRowsAreReadFromTheWords() {
+    assertEquals(11, AttachmentRequest.monthIn("استبدالات نونبر فقط"))
+    assertEquals(11, AttachmentRequest.monthIn("remplacements de novembre"))
+    assertEquals(12, AttachmentRequest.monthIn("شهر 12"))
+    assertTrue(AttachmentRequest.wantsNewer("أعطني الأحدث فقط"))
+  }
 }

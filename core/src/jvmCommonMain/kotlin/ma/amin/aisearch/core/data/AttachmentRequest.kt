@@ -22,6 +22,25 @@ object AttachmentRequest {
     "الكامل", "اسم", "je", "moi", "me", "le", "la", "les", "de", "des", "du", "et", "avec", "base", "fichier", "tableau", "colonnes",
   ) + DATA + EVERY
 
+  private val MONTHS: Map<Int, Set<String>> = mapOf(
+    1 to words("يناير", "جانفي", "janvier"), 2 to words("فبراير", "فيفري", "fevrier", "février"), 3 to words("مارس", "mars"),
+    4 to words("أبريل", "ابريل", "avril"), 5 to words("ماي", "مايو", "mai"), 6 to words("يونيو", "يونيه", "juin"),
+    7 to words("يوليوز", "يوليو", "juillet"), 8 to words("غشت", "أغسطس", "اغسطس", "aout", "août"), 9 to words("شتنبر", "سبتمبر", "septembre"),
+    10 to words("أكتوبر", "اكتوبر", "octobre"), 11 to words("نونبر", "نوفمبر", "novembre"), 12 to words("دجنبر", "ديسمبر", "decembre", "décembre"),
+  )
+  private val NEWER = words("الأحدث", "الاحدث", "الأحدث", "الجديدة", "الجديد", "جديد", "récent", "recent", "recents", "nouveaux", "nouvelles", "newer", "latest")
+
+  /** The month (1-12) a request names: "نونبر", "novembre", "شهر 11" or "11/2026"; null when none. */
+  fun monthIn(text: String): Int? {
+    val tok = tokens(text)
+    MONTHS.entries.firstOrNull { (_, names) -> tok.any { it in names } }?.let { return it.key }
+    Regex("""(?:شهر|mois|month)\s*(\d{1,2})""", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..12 }?.let { return it }
+    return Regex("""(?<!\d)(\d{1,2})/(20\d{2})""").find(text)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..12 }
+  }
+
+  /** True when the person wants only the rows newer than the last delivery. */
+  fun wantsNewer(text: String) = tokens(text).any { it in NEWER }
+
   private fun tokens(text: String) = MeterText.tokens(text).map(::bare)
 
   private fun allAsked(tok: List<String>) =
@@ -57,6 +76,7 @@ object AttachmentRequest {
       kind = if (inPlace) "complete_attached_file" else "match_attached_file", intent = null,
       key = if (inPlace) null else ExportColumn.METER, columns = columns, headers = extra, allColumns = all,
       only = all || columns.isNotEmpty() || extra.isNotEmpty(), correct = inPlace && tok.any { it in CORRECT },
+      month = monthIn(text), newerThan = if (wantsNewer(text)) RemplacementMemory.newest.ifEmpty { null } else null,
     )
   }
 

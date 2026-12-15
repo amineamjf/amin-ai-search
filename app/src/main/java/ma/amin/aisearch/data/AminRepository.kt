@@ -23,6 +23,7 @@ import ma.amin.aisearch.core.data.ColKind
 import ma.amin.aisearch.core.data.ReportColumn
 import ma.amin.aisearch.core.data.ReportRow
 import ma.amin.aisearch.core.data.ReportSheet
+import ma.amin.aisearch.core.data.RemplacementMemory
 import ma.amin.aisearch.core.data.ReportXlsx
 import ma.amin.aisearch.core.data.toView
 import ma.amin.aisearch.core.xlsx.CsvReader
@@ -101,6 +102,10 @@ data class ExportRequest(
  * One connection, used by one coroutine at a time (the mutex), so an import, a search and an export never interleave.
  */
 class AminRepository(private val context: Context) {
+  init {
+    RemplacementMemory.newest = context.getSharedPreferences("report", Context.MODE_PRIVATE).getString("remplacement_newest", "").orEmpty()
+  }
+
   private val mutex = Mutex()
   private var database: Db? = null
   private val databaseFile get() = File(File(context.noBackupFilesDir, "database"), "amin.db")
@@ -401,6 +406,10 @@ class AminRepository(private val context: Context) {
             "docx" -> MeterExport.writeDocxRows(r.title, header, r.rowCount, r.plainRows(), out, labels, generatedAt, header.size > 7)
             else -> ReportXlsx.write(r.sheets, out)
           }
+        }
+        if (r.newestDate.isNotEmpty()) {
+          RemplacementMemory.newest = r.newestDate
+          context.getSharedPreferences("report", Context.MODE_PRIVATE).edit().putString("remplacement_newest", r.newestDate).apply()
         }
         if (format == "xlsx") ReportXlsx.verify(temp, r.sheets) { Xml.newPullParser() }
         ExportSaved(r.rowCount, r.counts)
