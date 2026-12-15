@@ -100,7 +100,20 @@ object ExportRunner {
     }
     val totalRow = if (spec.totalRow) ReportRow(if (cols.size > 1) listOf("Total", total.toString()) else listOf("Total: $total"), bold = true) else null
     val title = forcedTitle ?: listTitle(plan, total)
-    return ReportSheet(name ?: sheetName(plan), title, cols.map(ExportLook::column), total, rows, totalRow)
+    val subtitle = summaryLine(engine, plan, filter, total)
+    return ReportSheet(name ?: sheetName(plan), title, cols.map(ExportLook::column), total, rows, totalRow, subtitle)
+  }
+
+  /** "12 lignes   |   3 tournees   |   9 avec GPS   |   14/12/2026": the counts of a list, with its date. */
+  private fun summaryLine(engine: RecordQueryEngine, plan: ExportPlan, filter: RecordFilter, total: Int): String {
+    val parts = ArrayList<String>()
+    parts += "$total lignes"
+    ExportPlanner.resolve(ExportColumn.TOUR, plan.headers)?.let { parts += "${engine.groups(it, filter, 10_000).groups.size} tournees" }
+    ExportPlanner.resolve(ExportColumn.LATITUDE, plan.headers)?.let {
+      parts += "${engine.count(filter.copy(conditions = filter.conditions + Condition(it, CondOp.NOT_EMPTY)))} avec GPS"
+    }
+    parts += java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.ROOT).format(java.util.Date())
+    return parts.joinToString("   |   ")
   }
 
   private fun groupSheet(engine: RecordQueryEngine, plan: ExportPlan, filter: RecordFilter, forcedTitle: String?, name: String?): ReportSheet {

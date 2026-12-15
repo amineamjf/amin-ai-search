@@ -14,60 +14,121 @@ import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import java.io.File
+import ma.amin.aisearch.core.data.ReportTheme
 
-/** What a card says: its big line at the top, the rows under it and where the record comes from. */
-data class CardContent(val titleLabel: String, val title: String, val rows: List<Pair<String, String>>, val source: String)
+/** A row of the card picture: a label with its value, or a few short values side by side. */
+sealed class CardBlock {
+  data class Line(val label: String, val value: String) : CardBlock()
+  data class Chips(val items: List<Pair<String, String>>) : CardBlock()
+}
+
+/** What a card picture says: the name band, the big meter number, the rows under them and where the record comes from. */
+data class CardContent(
+  val titleLabel: String, val title: String, val meterLabel: String = "", val meter: String = "",
+  val blocks: List<CardBlock> = emptyList(), val source: String = "", val scale: Float = 1f, val theme: ReportTheme = ReportTheme.BLUE,
+)
 
 private const val WIDTH = 1080
 private const val PAD = 56
 
 /** The card drawn as a picture, with Android's own text layout so Arabic is shaped and aligned correctly. */
 fun renderCard(content: CardContent, rtl: Boolean): Bitmap {
-  fun paint(size: Float, color: Int, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-    textSize = size
-    this.color = color
+  val scale = content.scale
+  val theme = content.theme
+  fun paint(size: Float, color: String, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    textSize = size * scale
+    this.color = Color.parseColor(color)
     if (bold) typeface = Typeface.DEFAULT_BOLD
   }
-  fun layout(text: String, paint: TextPaint): StaticLayout {
+  fun layout(text: String, paint: TextPaint, width: Int = WIDTH - 2 * PAD, center: Boolean = false): StaticLayout {
     val direction = if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR
     // Numbers and Latin names stay left-to-right inside, but sit on the side the app's language reads from.
     val textRtl = direction.isRtl(text, 0, text.length)
-    return StaticLayout.Builder.obtain(text, 0, text.length, paint, WIDTH - 2 * PAD)
-      .setTextDirection(direction)
-      .setAlignment(if (textRtl == rtl) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_OPPOSITE)
-      .build()
+    val alignment = if (center) Layout.Alignment.ALIGN_CENTER else if (textRtl == rtl) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_OPPOSITE
+    return StaticLayout.Builder.obtain(text, 0, text.length, paint, width).setTextDirection(direction).setAlignment(alignment).build()
   }
-  val headLabel = layout(content.titleLabel, paint(36f, Color.parseColor("#C9DBF5")))
-  val head = layout(content.title.ifBlank { "—" }, paint(88f, Color.WHITE, true))
-  val rows = content.rows.map { (k, v) -> layout(k, paint(32f, Color.parseColor("#5B6B82"))) to layout(v, paint(46f, Color.parseColor("#0F172A"))) }
-  val source = layout(content.source, paint(28f, Color.parseColor("#7A889C")))
-  val headHeight = PAD + headLabel.height + head.height + PAD / 2
-  val height = headHeight + rows.sumOf { it.first.height + it.second.height + 38 } + source.height + 2 * PAD
-  val bitmap = Bitmap.createBitmap(WIDTH, height.coerceAtMost(8000), Bitmap.Config.ARGB_8888)
+  val dark = "#0D1B2E"
+  val muted = "#68778E"
+
+  // Everything is measured first, then drawn with the same steps: each part knows its height and how to draw itself at y.
+  class Part(val height: Int, val draw: (Canvas, Float) -> Unit)
+  fun Canvas.put(l: StaticLayout, x: Float, y: Float) {
+    save()
+    translate(x, y)
+    l.draw(this)
+    restore()
+  }
+  fun fill(color: String) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.parseColor(color) }
+  val line = Paint().apply { color = Color.parseColor("#E5EAF2"); strokeWidth = 2f }
+  val parts = ArrayList<Part>()
+
+  if (content.title.isNotEmpty()) {
+    val label = layout(content.titleLabel, paint(32f, "#C9DBF5"))
+    val head = layout(content.title, paint(64f, "#FFFFFF", true))
+    val h = PAD / 2 + label.height + head.height + PAD / 2
+    parts += Part(h) { c, y ->
+      c.drawRect(0f, y, WIDTH.toFloat(), y + h, fill("#" + theme.title))
+      c.put(label, PAD.toFloat(), y + PAD / 2)
+      c.put(head, PAD.toFloat(), y + PAD / 2 + label.height)
+    }
+  }
+  if (content.meter.isNotEmpty()) {
+    val label = layout(content.meterLabel, paint(32f, muted), center = true)
+    val number = layout(content.meter, paint(96f, "#" + theme.title, true), center = true)
+    val h = PAD / 2 + label.height + number.height + PAD / 2
+    parts += Part(h) { c, y ->
+      c.drawRect(0f, y, WIDTH.toFloat(), y + h, fill("#" + theme.soft))
+      c.put(label, PAD.toFloat(), y + PAD / 2)
+      c.put(number, PAD.toFloat(), y + PAD / 2 + label.height)
+    }
+  }
+  for (block in content.blocks) {
+    when (block) {
+      is CardBlock.Line -> {
+        // label on the reading side, value beside it; a long address wraps in its own column
+        val labelWidth = 330
+        val valueWidth = WIDTH - 2 * PAD - labelWidth - 24
+        val label = layout(block.label, paint(34f, muted), labelWidth)
+        val value = layout(block.value, paint(42f, dark, true), valueWidth)
+        val h = maxOf(label.height, value.height) + 44
+        parts += Part(h) { c, y ->
+          c.put(label, (if (rtl) WIDTH - PAD - labelWidth else PAD).toFloat(), y + (h - label.height) / 2)
+          c.put(value, (if (rtl) PAD else WIDTH - PAD - valueWidth).toFloat(), y + (h - value.height) / 2)
+          c.drawLine(PAD.toFloat(), y + h, (WIDTH - PAD).toFloat(), y + h, line)
+        }
+      }
+      is CardBlock.Chips -> {
+        val gap = 20
+        val count = block.items.size
+        val width = (WIDTH - 2 * PAD - gap * (count - 1)) / count
+        val texts = block.items.map { (k, v) -> layout(k, paint(30f, muted), width - 16, true) to layout(v, paint(46f, dark, true), width - 16, true) }
+        val h = texts.maxOf { it.first.height + it.second.height } + 32
+        parts += Part(h + 40) { c, y ->
+          for ((i, pair) in texts.withIndex()) {
+            val slot = if (rtl) count - 1 - i else i
+            val x = (PAD + slot * (width + gap)).toFloat()
+            c.drawRoundRect(x, y + 20, x + width, y + 20 + h, 24f, 24f, fill("#F4F6FA"))
+            c.put(pair.first, x + 8, y + 36)
+            c.put(pair.second, x + 8, y + 36 + pair.first.height)
+          }
+        }
+      }
+    }
+  }
+  if (content.source.isNotEmpty()) {
+    val source = layout(content.source, paint(28f, "#7A889C"))
+    parts += Part(source.height + 36) { c, y -> c.put(source, PAD.toFloat(), y + 24) }
+  }
+
+  val height = (parts.sumOf { it.height } + PAD / 2).coerceIn(PAD, 8000)
+  val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
   val canvas = Canvas(bitmap)
   canvas.drawColor(Color.WHITE)
-  val band = Paint().apply { color = Color.parseColor("#0F4C9C") }
-  canvas.drawRect(0f, 0f, WIDTH.toFloat(), headHeight.toFloat(), band)
-  var y = PAD / 2
-  fun draw(l: StaticLayout) {
-    canvas.save()
-    canvas.translate(PAD.toFloat(), y.toFloat())
-    l.draw(canvas)
-    canvas.restore()
-    y += l.height
+  var y = 0f
+  for (part in parts) {
+    part.draw(canvas, y)
+    y += part.height
   }
-  draw(headLabel)
-  draw(head)
-  y = headHeight + PAD / 2
-  val line = Paint().apply { color = Color.parseColor("#DCE3EE"); strokeWidth = 2f }
-  for ((k, v) in rows) {
-    draw(k)
-    draw(v)
-    y += 18
-    canvas.drawLine(PAD.toFloat(), y.toFloat(), (WIDTH - PAD).toFloat(), y.toFloat(), line)
-    y += 20
-  }
-  draw(source)
   return bitmap
 }
 

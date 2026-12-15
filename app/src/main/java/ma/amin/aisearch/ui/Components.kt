@@ -166,6 +166,7 @@ fun RecordCard(
   val setup = LocalCardSetup.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val asked = highlight.filterNot { it.isAny }
+  val report = LocalReportSettings.current
   val view = LocalColumns.current.view
   val every = record.cells.filter { it.value.isNotBlank() }
   // Hidden columns stay out of the card unless the question asked for them.
@@ -219,8 +220,14 @@ fun RecordCard(
           context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
         }
         CardAction(R.string.share_image, Icons.Rounded.Image) {
+          // The picture follows the settings; a question that asked for particular values keeps exactly those.
+          val chosen = if (asked.isEmpty()) recordCardContent(record, report, view, cardWords(context), source) else null
           val head = top.firstOrNull() ?: ("" to "")
-          shareCardImage(context, CardContent(head.first, head.second, top.drop(1) + rows, source), rtl)
+          val content = chosen ?: CardContent(
+            head.first, head.second, blocks = (top.drop(1) + rows).map { CardBlock.Line(it.first, it.second) },
+            source = source, scale = report.cardSize.scale, theme = report.theme,
+          )
+          shareCardImage(context, content, rtl)
         }
         ma.amin.aisearch.core.data.Gps.position(record)?.let { at ->
           val noApp = stringResource(R.string.nearby_no_maps_app)

@@ -310,4 +310,22 @@
   <string name="attach_hint">اكتب ما تريد، أو اختر الأعمدة، ثم اضغط إرسال.</string>
   <string name="attach_columns">الأعمدة المطلوبة</string>
   <string name="attach_remove">إزالة الملف</string>
+  <string name="settings_title">الإعدادات</string>
+  <string name="settings_names">أسماء الأعمدة (تظهر في كل مكان)</string>
+  <string name="settings_excel">ملف Excel</string>
+  <string name="settings_excel_color">لون العنوان</string>
+  <string name="settings_excel_hint">أعمدة اللائحة بالترتيب، حين لا يحدد طلبك أعمدة. الأسهم تغيّر الترتيب.</string>
+  <string name="settings_image">صورة البطاقة</string>
+  <string name="settings_size">حجم الخط</string>
+  <string name="size_small">صغير</string>
+  <string name="size_medium">متوسط</string>
+  <string name="size_large">كبير</string>
+  <string name="settings_preview">معاينة</string>
+  <string name="card_brand">الماركة</string>
+  <string name="card_dn">القطر</string>
+  <string name="card_tour">الجولة</string>
+  <string name="card_coords">الإحداثيات</string>
+  <string name="card_chips">الماركة والقطر والجولة</string>
+  <string name="card_source">الملف ورقم السطر</string>
+  <string name="not_recorded">غير مسجل</string>
 </resources>

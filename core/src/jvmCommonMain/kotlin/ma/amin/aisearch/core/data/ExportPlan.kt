@@ -55,9 +55,18 @@ sealed class ExportOutcome {
   data class NoKeyColumn(val spec: ExportSpec) : ExportOutcome()
 }
 
+/** The columns of a list when the request names none (chosen in the settings; empty = the usual ones). */
+object ExportDefaults {
+  @Volatile var columns: List<ExportColumn> = emptyList()
+}
+
 /** Column labels, widths and kinds of the report look (French only: no Arabic text is ever written into a file). */
 object ExportLook {
-  fun label(c: ExportColumn): String = when (c) {
+  /** The person's own name for the column when they gave one in the settings, else the French name of the reports. */
+  fun label(c: ExportColumn): String = ExportPlanner.HEADERS[c].orEmpty()
+    .firstNotNullOfOrNull { key -> ColumnView.current.names[key]?.takeIf { it.isNotBlank() } } ?: standardLabel(c)
+
+  private fun standardLabel(c: ExportColumn): String = when (c) {
     ExportColumn.CONTRACT -> "Contrat"
     ExportColumn.METER -> "N° Compteur"
     ExportColumn.CUSTOMER -> "Nom"
@@ -176,7 +185,7 @@ class ExportPlan(
 /** Finds, for each column a person can name, the column of the imported files that holds it. */
 object ExportPlanner {
   /** Exact folded headers first (a database has many columns of one kind: "Agence", "Commune" and "Code Secteur" are all places). */
-  private val HEADERS: Map<ExportColumn, List<String>> = mapOf(
+  internal val HEADERS: Map<ExportColumn, List<String>> = mapOf(
     ExportColumn.CONTRACT to listOf("numctaabt", "numerocontrat", "contrat", "contract", "عقد"),
     ExportColumn.METER to listOf("sdmactu", "numeroserie", "ncompteur", "numerocompteur", "compteur", "meter", "عداد"),
     ExportColumn.CUSTOMER to listOf("titulaire", "nom", "client", "name", "اسم"),
@@ -234,7 +243,7 @@ object ExportPlanner {
 
     val wantsMaps = ExportColumn.MAPS_LINK in spec.extraColumns || ExportColumn.MAPS_LINK in spec.columns
     val named = spec.columns.filter { it != ExportColumn.MAPS_LINK }
-    var chosen = if (spec.only) named else named + DEFAULT_COLUMNS.filter { it !in named }
+    var chosen = if (spec.only) named else named + ExportDefaults.columns.ifEmpty { DEFAULT_COLUMNS }.filter { it !in named }
     // A Maps link comes with its latitude and longitude (unless the person removed them), the way the reference files have it.
     if (wantsMaps && !spec.only) chosen = chosen + listOf(ExportColumn.LATITUDE, ExportColumn.LONGITUDE).filter { it !in chosen }
     chosen = chosen.filter { it !in spec.removeColumns }.distinct()

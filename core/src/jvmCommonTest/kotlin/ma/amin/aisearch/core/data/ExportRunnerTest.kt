@@ -202,11 +202,34 @@ class ExportRunnerTest {
       val sheet = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).readBytes().toString(Charsets.UTF_8)
       // the contract keeps its leading zeros as text, DN and latitude are real numbers, the header alone is frozen
       assertTrue(sheet.contains("<t xml:space=\"preserve\">0001001</t>"))
-      assertTrue(Regex("<c r=\"C3\" s=\"\\d+\"><v>15</v></c>").containsMatchIn(sheet))
-      assertTrue(sheet.contains("<pane ySplit=\"2\" topLeftCell=\"A3\""))
+      assertTrue(Regex("<c r=\"C4\" s=\"\\d+\"><v>15</v></c>").containsMatchIn(sheet))
+      assertTrue(sheet.contains("<pane ySplit=\"3\" topLeftCell=\"A4\""))
       assertFalse(sheet.contains("xSplit"))
       // no Arabic text is written by the report itself
       assertFalse(sheet.any { it in '\u0600'..'\u06FF' })
+    }
+  }
+
+  @Test fun theSettingsNamesColoursAndColumnsReachTheFile() {
+    try {
+      ColumnView.current = ColumnView(names = mapOf("numctaabt" to "Mon contrat"))
+      ExportDefaults.columns = listOf(ExportColumn.CONTRACT, ExportColumn.CUSTOMER)
+      ReportTheme.current = ReportTheme.GREEN
+      val result = ready(ExportSpec(conditions = listOf(ExportCondition(ExportColumn.COMMUNE, "equals", "Sidi Kacem"))))
+      assertEquals(listOf("Mon contrat", "Nom"), result.previewHeader)
+      val subtitle = result.sheets.single().subtitle!!
+      assertTrue(subtitle, subtitle.startsWith("4 lignes   |"))
+      assertTrue(subtitle, subtitle.contains("3 avec GPS"))
+      val file = File(dir, "settings.xlsx")
+      file.outputStream().use { ReportXlsx.write(result.sheets, it) }
+      ReportXlsx.verify(file, result.sheets, ZipFixtures.parser)
+      val styles = ZipFile(file).use { z -> z.getInputStream(z.getEntry("xl/styles.xml")).readBytes().toString(Charsets.UTF_8) }
+      assertTrue(styles.contains("FF${ReportTheme.GREEN.header}"))
+      assertFalse(styles.contains("FF${ReportTheme.BLUE.header}"))
+    } finally {
+      ColumnView.current = ColumnView()
+      ExportDefaults.columns = emptyList()
+      ReportTheme.current = ReportTheme.BLUE
     }
   }
 }

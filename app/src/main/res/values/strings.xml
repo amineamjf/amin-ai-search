@@ -313,4 +313,22 @@
   <string name="attach_hint">Write what you want, or choose the columns, then send.</string>
   <string name="attach_columns">Wanted columns</string>
   <string name="attach_remove">Remove file</string>
+  <string name="settings_title">Settings</string>
+  <string name="settings_names">Column names (used everywhere)</string>
+  <string name="settings_excel">Excel file</string>
+  <string name="settings_excel_color">Title colour</string>
+  <string name="settings_excel_hint">Columns of a list, in order, when your request does not name any. Arrows change the order.</string>
+  <string name="settings_image">Card picture</string>
+  <string name="settings_size">Text size</string>
+  <string name="size_small">Small</string>
+  <string name="size_medium">Medium</string>
+  <string name="size_large">Large</string>
+  <string name="settings_preview">Preview</string>
+  <string name="card_brand">Brand</string>
+  <string name="card_dn">Diameter</string>
+  <string name="card_tour">Tour</string>
+  <string name="card_coords">Coordinates</string>
+  <string name="card_chips">Brand, diameter, tour</string>
+  <string name="card_source">File and row</string>
+  <string name="not_recorded">Not recorded</string>
 </resources>

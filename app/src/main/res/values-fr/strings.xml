@@ -310,4 +310,22 @@
   <string name="attach_hint">Écrivez ce que vous voulez, ou choisissez les colonnes, puis envoyez.</string>
   <string name="attach_columns">Colonnes voulues</string>
   <string name="attach_remove">Retirer le fichier</string>
+  <string name="settings_title">Réglages</string>
+  <string name="settings_names">Noms des colonnes (partout)</string>
+  <string name="settings_excel">Fichier Excel</string>
+  <string name="settings_excel_color">Couleur du titre</string>
+  <string name="settings_excel_hint">Colonnes d’une liste, dans l’ordre, quand la demande n’en nomme aucune. Les flèches changent l’ordre.</string>
+  <string name="settings_image">Image de la fiche</string>
+  <string name="settings_size">Taille du texte</string>
+  <string name="size_small">Petit</string>
+  <string name="size_medium">Moyen</string>
+  <string name="size_large">Grand</string>
+  <string name="settings_preview">Aperçu</string>
+  <string name="card_brand">Marque</string>
+  <string name="card_dn">Diamètre</string>
+  <string name="card_tour">Tournée</string>
+  <string name="card_coords">Coordonnées</string>
+  <string name="card_chips">Marque, diamètre, tournée</string>
+  <string name="card_source">Fichier et ligne</string>
+  <string name="not_recorded">Non renseigné</string>
 </resources>

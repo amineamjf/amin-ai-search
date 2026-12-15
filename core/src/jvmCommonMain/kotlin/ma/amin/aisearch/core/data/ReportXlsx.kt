@@ -36,6 +36,19 @@ class ReportRow(
   val source: Int = -1,
 )
 
+/** The colours of the title band, the column names and the summary line. The person picks one in the settings. */
+enum class ReportTheme(val title: String, val header: String, val soft: String) {
+  BLUE("0F3D73", "1565D8", "EEF4FD"),
+  GREEN("0B5D46", "12805F", "E8F5EF"),
+  RED("6E2626", "9C3A3A", "FBEDED"),
+  GRAY("2B3445", "475569", "EEF1F5");
+
+  companion object {
+    /** The choice in force (set by the app; every Excel file uses it). */
+    @Volatile var current: ReportTheme = BLUE
+  }
+}
+
 /** A sheet written row by row ([rows] is read once). [total] is an optional bold last row with a top border. */
 class ReportSheet(
   val name: String,
@@ -44,6 +57,8 @@ class ReportSheet(
   val rowCount: Int,
   val rows: Sequence<ReportRow>,
   val total: ReportRow? = null,
+  /** A summary line under the title (counts and date), or none. */
+  val subtitle: String? = null,
 )
 
 /** The colours of the report look (one colour = one meaning). */
@@ -73,6 +88,7 @@ object ReportColors {
  */
 object ReportXlsx {
   private const val TITLE_ROW_HEIGHT = 34
+  private const val SUBTITLE_ROW_HEIGHT = 24
   private const val HEADER_ROW_HEIGHT = 26
   private const val DATA_ROW_HEIGHT = 21
 
@@ -86,7 +102,7 @@ object ReportXlsx {
     fun id(x: Xf): Int = index.getOrPut(x) { xfs += x; xfs.size - 1 }
   }
 
-  fun write(sheets: List<ReportSheet>, out: OutputStream) {
+  fun write(sheets: List<ReportSheet>, out: OutputStream, rtl: Boolean = false) {
     require(sheets.isNotEmpty()) { "nothing to export" }
     val zip = ZipOutputStream(out)
     fun entry(name: String, text: String) {
@@ -122,16 +138,17 @@ object ReportXlsx {
         """<Relationship Id="rId${sheets.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""",
     )
 
+    val theme = ReportTheme.current
     val styles = Styles()
     for ((i, sheet) in sheets.withIndex()) {
       zip.putNextEntry(ZipEntry("xl/worksheets/sheet${i + 1}.xml"))
       val w = OutputStreamWriter(zip, Charsets.UTF_8)
-      writeSheet(w, sheet, styles)
+      writeSheet(w, sheet, styles, theme, rtl)
       w.flush()
       zip.closeEntry()
     }
     // The style table is complete only once every sheet has been written; a zip part can be written in any order.
-    entry("xl/styles.xml", stylesXml(styles))
+    entry("xl/styles.xml", stylesXml(styles, theme))
     zip.finish()
   }
 
@@ -150,38 +167,50 @@ object ReportXlsx {
     val names = MeterExport.sheetNames(sheets.map { it.name })
     check(counts.keys.toList() == names) { "sheets of the written file: ${counts.keys}, expected $names" }
     for ((i, sheet) in sheets.withIndex()) {
-      val expected = 2 + sheet.rowCount + if (sheet.total != null) 1 else 0
+      val expected = headerRow(sheet) + sheet.rowCount + if (sheet.total != null) 1 else 0
       check(counts[names[i]] == expected) { "sheet '${names[i]}' has ${counts[names[i]]} rows, expected $expected" }
     }
   }
 
-  private fun writeSheet(w: OutputStreamWriter, sheet: ReportSheet, styles: Styles) {
+  /** The row of the column names: under the title, and under the summary line when there is one. */
+  private fun headerRow(sheet: ReportSheet) = if (sheet.subtitle == null) 2 else 3
+
+  private fun writeSheet(w: OutputStreamWriter, sheet: ReportSheet, styles: Styles, theme: ReportTheme, rtl: Boolean) {
     val cols = sheet.columns
     require(cols.isNotEmpty()) { "a sheet needs at least one column" }
     val last = StructuredXlsxReader.columnName(cols.size - 1)
     w.write("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
     w.write("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""")
     w.write("""<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>""")
-    // Only the header (title + column names) is frozen, never a column: the sheet stays easy to use on a phone.
-    w.write("""<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>""")
+    // Only the header (title, summary and column names) is frozen, never a column: the sheet stays easy to use on a phone.
+    val head = headerRow(sheet)
+    val direction = if (rtl) " rightToLeft=\"1\"" else ""
+    w.write("""<sheetViews><sheetView workbookViewId="0"$direction><pane ySplit="$head" topLeftCell="A${head + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>""")
     w.write("""<sheetFormatPr defaultRowHeight="$DATA_ROW_HEIGHT" customHeight="1"/>""")
     w.write("<cols>")
     for ((c, col) in cols.withIndex()) w.write("<col min=\"${c + 1}\" max=\"${c + 1}\" width=\"${col.width}\" customWidth=\"1\"/>")
     w.write("</cols><sheetData>")
 
     // Row 1: the title, merged across every column.
-    val titleStyle = styles.id(Xf(Font.TITLE, ReportColors.TITLE, 0, 0, "left", indent = 1))
+    val titleStyle = styles.id(Xf(Font.TITLE, theme.title, 0, 0, "left", indent = 1))
     w.write("<row r=\"1\" ht=\"$TITLE_ROW_HEIGHT\" customHeight=\"1\"><c r=\"A1\" t=\"inlineStr\" s=\"$titleStyle\"><is><t xml:space=\"preserve\">${xml(sheet.title)}</t></is></c>")
     for (c in 1 until cols.size) w.write("<c r=\"${StructuredXlsxReader.columnName(c)}1\" s=\"$titleStyle\"/>")
     w.write("</row>")
 
-    // Row 2: the column names.
-    val headerStyle = styles.id(Xf(Font.HEADER, ReportColors.HEADER, 1, 49, "center"))
-    w.write("<row r=\"2\" ht=\"$HEADER_ROW_HEIGHT\" customHeight=\"1\">")
-    for ((c, col) in cols.withIndex()) w.write("<c r=\"${StructuredXlsxReader.columnName(c)}2\" t=\"inlineStr\" s=\"$headerStyle\"><is><t xml:space=\"preserve\">${xml(col.label)}</t></is></c>")
+    sheet.subtitle?.let { text ->
+      val s = styles.id(Xf(Font.BOLD, theme.soft, 0, 0, "left", indent = 1))
+      w.write("<row r=\"2\" ht=\"$SUBTITLE_ROW_HEIGHT\" customHeight=\"1\"><c r=\"A2\" t=\"inlineStr\" s=\"$s\"><is><t xml:space=\"preserve\">${xml(text)}</t></is></c>")
+      for (c in 1 until cols.size) w.write("<c r=\"${StructuredXlsxReader.columnName(c)}2\" s=\"$s\"/>")
+      w.write("</row>")
+    }
+
+    // The column names.
+    val headerStyle = styles.id(Xf(Font.HEADER, theme.header, 1, 49, "center"))
+    w.write("<row r=\"$head\" ht=\"$HEADER_ROW_HEIGHT\" customHeight=\"1\">")
+    for ((c, col) in cols.withIndex()) w.write("<c r=\"${StructuredXlsxReader.columnName(c)}$head\" t=\"inlineStr\" s=\"$headerStyle\"><is><t xml:space=\"preserve\">${xml(col.label)}</t></is></c>")
     w.write("</row>")
 
-    var rowNumber = 2
+    var rowNumber = head
     var written = 0
     for (row in sheet.rows) {
       rowNumber++
@@ -191,8 +220,11 @@ object ReportXlsx {
     check(written == sheet.rowCount) { "sheet '${sheet.name}' announced ${sheet.rowCount} rows but wrote $written" }
     sheet.total?.let { writeRow(w, ++rowNumber, written, it, cols, styles, topBorder = true) }
     w.write("</sheetData>")
-    w.write("<autoFilter ref=\"A2:$last${maxOf(3, 2 + sheet.rowCount)}\"/>")
-    if (cols.size > 1) w.write("<mergeCells count=\"1\"><mergeCell ref=\"A1:${last}1\"/></mergeCells>")
+    w.write("<autoFilter ref=\"A$head:$last${maxOf(head + 1, head + sheet.rowCount)}\"/>")
+    if (cols.size > 1) {
+      val second = if (sheet.subtitle != null) "<mergeCell ref=\"A2:${last}2\"/>" else ""
+      w.write("<mergeCells count=\"${head - 1}\"><mergeCell ref=\"A1:${last}1\"/>$second</mergeCells>")
+    }
     w.write("""<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>""")
     w.write("</worksheet>")
   }
@@ -242,7 +274,7 @@ object ReportXlsx {
 
   private const val COORD_FORMAT = 164
 
-  private fun stylesXml(styles: Styles): String {
+  private fun stylesXml(styles: Styles, theme: ReportTheme): String {
     val fills = ArrayList<String?>().also { it += null; it += null } // 0 = none, 1 = gray125 (both required by Excel)
     fun fillId(hex: String?): Int {
       if (hex == null) return 0
@@ -275,13 +307,13 @@ object ReportXlsx {
       "<font><sz val=\"11\"/><name val=\"Calibri\"/></font>" +
       "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>" +
       "<font><b/><sz val=\"11\"/><color rgb=\"FF${ReportColors.PROBLEM_TEXT}\"/><name val=\"Calibri\"/></font>" +
-      "<font><u/><sz val=\"11\"/><color rgb=\"FF${ReportColors.HEADER}\"/><name val=\"Calibri\"/></font>" +
+      "<font><u/><sz val=\"11\"/><color rgb=\"FF${theme.header}\"/><name val=\"Calibri\"/></font>" +
       "<font><b/><sz val=\"15\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font>" +
       "<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font>" +
       "</fonts><fills count=\"${fills.size}\">$fillXml</fills><borders count=\"3\">" +
       "<border><left/><right/><top/><bottom/><diagonal/></border>" +
       "<border>${thin("left")}${thin("right")}${thin("top")}${thin("bottom")}<diagonal/></border>" +
-      "<border>${thin("left")}${thin("right")}${side("top", "medium", ReportColors.TITLE)}${thin("bottom")}<diagonal/></border>" +
+      "<border>${thin("left")}${thin("right")}${side("top", "medium", theme.title)}${thin("bottom")}<diagonal/></border>" +
       "</borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
       "<cellXfs count=\"${styles.xfs.size}\">$xfXml</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>"
   }

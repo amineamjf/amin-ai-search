@@ -90,6 +90,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.Settings
 import ma.amin.aisearch.R
 import ma.amin.aisearch.core.data.Answer
 import ma.amin.aisearch.core.data.ColumnInfo
@@ -124,14 +126,30 @@ fun AminRoot(vm: AppViewModel) {
     mutableStateOf(ColumnViewPrefs.load(context, language).also { ma.amin.aisearch.core.data.ColumnView.current = it })
   }
   var editingColumns by remember { mutableStateOf(false) }
+  var report by remember { mutableStateOf(ReportPrefs.load(context).also { it.apply() }) }
+  var settingsOpen by remember { mutableStateOf(false) }
   var positioning by remember { mutableStateOf<ma.amin.aisearch.core.data.MeterRowRecord?>(null) }
   androidx.compose.runtime.CompositionLocalProvider(
     LocalCardSetup provides CardSetup(cardFields) { choosingFields = true },
     LocalColumns provides ColumnSettings(columnView) { editingColumns = true },
     LocalPositionFix provides { positioning = it },
+    LocalReportSettings provides report,
   ) {
   Scaffold(
     snackbarHost = { SnackbarHost(snackbar) },
+    topBar = {
+      if (state.nearby == null) Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 14.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        TextButton(onClick = { settingsOpen = true }, modifier = Modifier.testTag("settings_button")) {
+          Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+          Spacer(Modifier.width(6.dp))
+          Text(stringResource(R.string.settings_title))
+        }
+      }
+    },
     bottomBar = {
       // The map takes the whole screen.
       if (state.nearby == null) NavigationBar {
@@ -164,6 +182,12 @@ fun AminRoot(vm: AppViewModel) {
   positioning?.let { record ->
     val searched = state.chat.asReversed().firstNotNullOfOrNull { (it.answer as? ma.amin.aisearch.core.data.Answer.Nearby)?.center }
     PositionDialog(vm, record, searched) { positioning = null }
+  }
+  if (settingsOpen) {
+    SettingsScreen(
+      report, columnView, { vm.headers() }, onColumnNames = { editingColumns = true },
+      onChange = { report = it; it.apply(); ReportPrefs.save(context, it) }, onDismiss = { settingsOpen = false },
+    )
   }
   if (editingColumns) {
     ColumnSettingsDialog({ vm.headers() }, columnView, onDismiss = { editingColumns = false }) { chosen ->

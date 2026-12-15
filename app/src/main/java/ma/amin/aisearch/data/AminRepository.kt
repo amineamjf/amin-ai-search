@@ -19,6 +19,10 @@ import ma.amin.aisearch.core.data.ExportRunner
 import ma.amin.aisearch.core.data.ExportSpec
 import ma.amin.aisearch.core.data.ExportView
 import ma.amin.aisearch.core.data.FileMatchCounts
+import ma.amin.aisearch.core.data.ColKind
+import ma.amin.aisearch.core.data.ReportColumn
+import ma.amin.aisearch.core.data.ReportRow
+import ma.amin.aisearch.core.data.ReportSheet
 import ma.amin.aisearch.core.data.ReportXlsx
 import ma.amin.aisearch.core.data.toView
 import ma.amin.aisearch.core.xlsx.CsvReader
@@ -28,7 +32,6 @@ import ma.amin.aisearch.core.data.DuplicateResult
 import ma.amin.aisearch.core.data.MeterCompareReport
 import ma.amin.aisearch.core.data.MeterExport
 import ma.amin.aisearch.core.data.MeterExportLabels
-import ma.amin.aisearch.core.data.MeterExportSheet
 import ma.amin.aisearch.core.data.MeterField
 import ma.amin.aisearch.core.data.MeterImportInfo
 import ma.amin.aisearch.core.data.MeterImportResult
@@ -419,7 +422,7 @@ class AminRepository(private val context: Context) {
       val (count, rows) = exportRows(db, request, columns, labels)
       target.outputStream().buffered(1 shl 16).use { stream ->
         when (format) {
-          ExportFormat.XLSX -> MeterExport.writeXlsxSheets(listOf(MeterExportSheet(request.title, header, count, rows)), stream, labels.rtl)
+          ExportFormat.XLSX -> ReportXlsx.write(listOf(reportSheet(request.title, header, columns, request.includeSource, count, rows, generatedAt, labels)), stream, labels.rtl)
           ExportFormat.CSV -> MeterExport.writeCsvRows(header, rows, stream)
           ExportFormat.DOCX -> MeterExport.writeDocxRows(request.title, header, count, rows, stream, labels, generatedAt, request.asCards || header.size > 7)
           ExportFormat.PDF -> PdfExporter.write(request.title, header, count, rows, stream, labels, generatedAt, request.asCards || header.size > 8)
@@ -427,6 +430,24 @@ class AminRepository(private val context: Context) {
       }
       count
     }
+
+  /** The person's own selection of records in the same report look as the files made from a written request. */
+  private fun reportSheet(
+    title: String, header: List<String>, columns: List<ColumnRef>, includeSource: Boolean, count: Int,
+    rows: Sequence<List<String>>, generatedAt: String, labels: MeterExportLabels,
+  ): ReportSheet {
+    val refs = (if (includeSource) listOf<ColumnRef?>(null, null, null) else emptyList()) + columns
+    val report = header.mapIndexed { i, name ->
+      val field = refs.getOrNull(i)?.field
+      when (field) {
+        MeterField.LATITUDE, MeterField.LONGITUDE -> ReportColumn(name, ColKind.COORD, 14, true)
+        MeterField.CUSTOMER -> ReportColumn(name, ColKind.TEXT, 28, false)
+        MeterField.ADDRESS -> ReportColumn(name, ColKind.TEXT, 38, false)
+        else -> ReportColumn(name, ColKind.TEXT, (name.length + 6).coerceIn(14, 30), false)
+      }
+    }
+    return ReportSheet(title, title, report, count, rows.map { ReportRow(it) }, subtitle = "$count ${labels.records}   |   $generatedAt")
+  }
 
   /** A complete copy of the local database (imported copies, learning memory, everything) in the document the person chose. Returns its size in bytes. */
   suspend fun backup(uri: Uri): Long = locked { db ->

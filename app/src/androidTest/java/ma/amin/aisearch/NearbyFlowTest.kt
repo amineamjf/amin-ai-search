@@ -13,6 +13,9 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
 import ma.amin.aisearch.ui.renderCard
 import ma.amin.aisearch.ui.CardContent
+import ma.amin.aisearch.ui.CardBlock
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
@@ -288,8 +291,33 @@ class NearbyFlowTest {
     compose.onNodeWithText(text(R.string.cancel)).performClick()
 
     // The picture that is shared, drawn with Arabic and Latin text.
-    val image = renderCard(CardContent("compteur", "M17", listOf("Nom client" to "CLIENT SEVENTEEN", "العنوان" to "حي السلام، زنقة 12"), "synthetic.csv"), false)
+    val card = CardContent(
+      titleLabel = "اسم الزبون", title = "CLIENT SEVENTEEN", meterLabel = "رقم العداد", meter = "M17",
+      blocks = listOf(
+        CardBlock.Line("العنوان", "حي السلام، زنقة 12"), CardBlock.Line("رقم العقد", "100001"),
+        CardBlock.Chips(listOf("الماركة" to "MARQUE1", "القطر" to "15", "الجولة" to "101")), CardBlock.Line("الهاتف", "غير مسجل"),
+      ),
+      source = "synthetic.csv",
+    )
+    logImage(renderCard(card, true))
+  }
+
+  private fun logImage(image: Bitmap) {
     val bytes = ByteArrayOutputStream().also { Bitmap.createScaledBitmap(image, 360, image.height * 360 / image.width, true).compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
     Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(3000).forEach { Log.i("SHOT", "image $it") }
+  }
+
+  /** The settings button on the main screen opens one screen for the files and the card picture, with a preview. */
+  @Test fun f_settingsAreReachedFromTheMainScreen() {
+    compose.waitUntil(30_000) { compose.onAllNodesWithTag("settings_button").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("settings_button").performClick()
+    waitFor(text(R.string.settings_excel), 10_000)
+    picture("settings")
+    compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_preview"))
+    compose.onNodeWithTag("settings_preview").performClick()
+    compose.onNodeWithTag("settings_list").performScrollToNode(hasContentDescription(text(R.string.settings_preview)))
+    picture("settings-preview")
+    compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_close"))
+    compose.onNodeWithTag("settings_close").performClick()
   }
 }
