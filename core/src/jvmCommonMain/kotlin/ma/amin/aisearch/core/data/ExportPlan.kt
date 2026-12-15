@@ -30,6 +30,8 @@ class ExportResult(
   val truncatedGroups: Int = 0,
   /** For an attached table: per output column, the column of the attached table it comes from (null = not typed by the person). */
   val editable: List<Int?> = emptyList(),
+  /** What was understood of an attached file: its size, the key column found and how, shown to the person. */
+  val diagnosis: String = "",
 ) {
   val sheetCount: Int get() = sheets.size
 
@@ -285,6 +287,7 @@ data class ExportPreview(
   /** Every line of an attached table's result (up to [REVIEW_ROWS]), to look through and correct before saving. */
   val review: List<ReviewRow> = emptyList(),
   val editable: List<Int?> = emptyList(),
+  val diagnosis: String = "",
 )
 
 const val REVIEW_ROWS = 1000
@@ -311,7 +314,7 @@ fun ExportOutcome.toView(): ExportView = when (this) {
       title = result.title, header = result.previewHeader, rows = result.previewRows, rowCount = result.rowCount, selectedRows = result.selectedRows,
       sheetCount = result.sheetCount, fileBase = result.fileBase, format = result.spec.format ?: "xlsx", counts = result.counts,
       skipped = result.skippedColumns.map(ExportLook::label), truncatedGroups = result.truncatedGroups,
-      editable = result.editable,
+      editable = result.editable, diagnosis = result.diagnosis,
       review = if (result.counts == null) emptyList() else result.sheets.first().rows.take(REVIEW_ROWS).map {
         ReviewRow(it.source, it.cells, if (it.fill == ReportColors.PROBLEM) 2 else if (it.fill == ReportColors.VERIFY) 1 else 0, it.cellFills)
       }.toList(),

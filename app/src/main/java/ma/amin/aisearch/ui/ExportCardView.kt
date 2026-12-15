@@ -125,6 +125,7 @@ private fun formatName(f: ExportFormat) = when (f) {
 private fun Preview(p: ExportPreview) {
   Text(p.title, fontWeight = FontWeight.Medium)
   val counts = p.counts
+  if (p.diagnosis.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Text(p.diagnosis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline) }
   if (counts != null) {
     Text(stringResource(R.string.export_counts, counts.source, counts.output, counts.matched, counts.toVerify, counts.notFound, counts.duplicates))
     if (counts.filled > 0 || counts.differences > 0) {

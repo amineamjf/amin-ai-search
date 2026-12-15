@@ -201,6 +201,10 @@ object FileMatcher {
       spec = spec, fileBase = "Correspondance_compteurs", title = title, sheets = listOf(sheet), rowCount = rows.size, selectedRows = data.size,
       previewHeader = columns.map { it.label }, previewRows = rows.take(6).map { it.cells }, counts = counts, skippedColumns = skipped,
       editable = listOf<Int?>(layout.keyColumn) + List(columns.size - 1) { null },
+      diagnosis = "File: ${attached.size} lines x ${attached.maxOfOrNull { it.size } ?: 0} columns. Key: column ${layout.keyColumn + 1} " +
+        "(${attached.getOrNull(layout.firstDataRow - 1)?.getOrNull(layout.keyColumn).orEmpty().take(20).ifEmpty { "no header" }}) as ${if (layout.contract) "contract" else "meter"}, " +
+        "${if (headerHits == 0 && byHeader != null) "found from its values (the header matched nothing)" else if (byHeader == null) "found from its values" else "from its header"}. " +
+        "Data starts at line ${layout.firstDataRow + 1}. Columns: ${shown.size + extra.size}.",
     )
     return ExportOutcome.Ready(result)
   }
