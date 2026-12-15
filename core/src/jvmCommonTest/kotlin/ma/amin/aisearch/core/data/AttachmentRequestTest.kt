@@ -29,6 +29,13 @@ class AttachmentRequestTest {
     assertTrue(s.correct)
   }
 
+  @Test fun aTableWithARequestBecomesANewFileFromTheDatabaseUnlessToldToCorrectIt() {
+    assertEquals("match_attached_file", spec("أعطني ملفا جميلا بهذه العدادات", table = true).kind)
+    assertEquals("match_attached_file", spec("", table = true).kind)
+    assertEquals("complete_attached_file", spec("صحح الجدول", table = true).kind)
+    assertEquals("complete_attached_file", spec("كمل الجدول", table = true).kind)
+  }
+
   @Test fun followUpAddsAColumnButAQuestionIsLeftAlone() {
     val first = spec("أعطني العقد")
     val next = AttachmentRequest.followUp("زيد العنوان", headers, view, first)

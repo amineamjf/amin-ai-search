@@ -232,4 +232,17 @@ class ExportRunnerTest {
       ReportTheme.current = ReportTheme.BLUE
     }
   }
+
+  @Test fun aListOfContractsMakesAFullNewFileInTheFilesOrder() {
+    val table = listOf(listOf("Contrat", "Remarque"), listOf("0001003", "a"), listOf("0001001", "b"), listOf("9999999", "c"))
+    val result = ready(ExportSpec(kind = "match_attached_file", intent = null, key = ExportColumn.METER), table)
+    val header = result.previewHeader
+    assertEquals("N° Contrat (fichier)", header.first())
+    assertTrue(header.containsAll(listOf("Nom", "Adresse", "Commune", "N° Compteur", "Observation")))
+    val rows = result.sheets.single().rows.map { it.cells }.toList()
+    assertEquals(listOf("0001003", "0001001", "9999999"), rows.map { it[0] })
+    assertEquals("CLIENT GAMMA", rows[0][header.indexOf("Nom")])
+    assertEquals(2, result.counts!!.matched)
+    assertEquals(1, result.counts!!.notFound)
+  }
 }

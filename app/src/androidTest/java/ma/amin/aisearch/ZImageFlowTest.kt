@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextReplacement
@@ -89,8 +90,9 @@ class ZImageFlowTest {
   }
 
   /** The attached file waits for the person: sending it starts the work. */
-  private fun send() {
+  private fun send(request: String = "complete") {
     compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("pending_file")).fetchSemanticsNodes().isNotEmpty() }
+    if (request.isNotEmpty()) compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput(request)
     compose.onNodeWithContentDescription(text(R.string.send)).performClick()
   }
 

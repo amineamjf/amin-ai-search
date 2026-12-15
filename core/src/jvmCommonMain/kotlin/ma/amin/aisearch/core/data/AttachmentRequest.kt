@@ -12,6 +12,7 @@ object AttachmentRequest {
   private val EVERY = words("كل")
   private val DATA = words("المعلومات", "معلومات", "الأعمدة", "أعمدة", "البيانات", "شيء", "شي", "ما")
   private val CORRECT = words("صحح", "صححي", "صححلي", "تصحيح", "صلح", "صلحلي", "corrige", "corriger", "corrigez", "correct", "fix")
+  private val COMPLETE = words("كمل", "كملي", "كملو", "اكمل", "عمر", "عمرلي", "complete", "completer", "remplis", "remplir")
   private val CUSTOMER = words("زبون", "الزبناء", "الزبائن", "صاحب", "مول", "client", "clients", "customer")
   private val ONLY = words("فقط", "غير", "ghir", "only", "seulement", "uniquement")
   private val ADD = words("زيد", "زيدي", "أضف", "اضف", "ajoute", "ajouter", "add")
@@ -50,10 +51,12 @@ object AttachmentRequest {
       all -> emptyList()
       else -> named(tok, headers, view).filter { MeterText.key(it) !in covered }
     }
+    // A table is only completed or corrected in place when the person says so; otherwise a new, clean file is made from the database.
+    val inPlace = isTable && tok.any { it in CORRECT || it in COMPLETE }
     return ExportSpec(
-      kind = if (isTable) "complete_attached_file" else "match_attached_file", intent = null,
-      key = if (isTable) null else ExportColumn.METER, columns = columns, headers = extra, allColumns = all,
-      only = all || columns.isNotEmpty() || extra.isNotEmpty(), correct = isTable && tok.any { it in CORRECT },
+      kind = if (inPlace) "complete_attached_file" else "match_attached_file", intent = null,
+      key = if (inPlace) null else ExportColumn.METER, columns = columns, headers = extra, allColumns = all,
+      only = all || columns.isNotEmpty() || extra.isNotEmpty(), correct = inPlace && tok.any { it in CORRECT },
     )
   }
 
@@ -65,7 +68,7 @@ object AttachmentRequest {
     val headerWords = headers.flatMap { tokens(it) + tokens(view.show(it)) }.toSet()
     fun known(t: String) = t in ASK || t in FILLER || t in CUSTOMER || t in headerWords || ExportInterpreter.columnsIn(t).isNotEmpty()
     if (!tok.all(::known)) return null
-    val new = spec(text, emptyList(), headers, view, previous.kind == "complete_attached_file")
+    val new = spec(text, emptyList(), headers, view, previous.kind == "complete_attached_file").copy(kind = previous.kind, key = previous.key)
     val correct = previous.correct || new.correct
     if (!new.only) return previous.copy(correct = correct)
     if (new.allColumns || tok.any { it in ONLY }) return new.copy(correct = correct, keep = previous.keep)
