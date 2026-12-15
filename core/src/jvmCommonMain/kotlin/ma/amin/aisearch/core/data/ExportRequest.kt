@@ -121,6 +121,7 @@ object ExportInterpreter {
   )
   private val COORDS = setOf("احداثيات", "احداثيه", "coordonnees", "coordonnee", "gps", "coordinates", "coords", "اسقاطات")
   private val MAPS = setOf("maps", "map", "خرائط", "خريطه", "ماب", "ماپ")
+  private val CODE_COLUMNS = setOf(ExportColumn.TOUR, ExportColumn.SECTOR, ExportColumn.AGENCY, ExportColumn.CONTRACT, ExportColumn.METER)
   private val LINK = setOf("رابط", "lien", "link", "liens")
 
   /** The forms of a token once Arabic one-letter prefixes (و ف ب ل ك) and "ال" are removed. */
@@ -300,6 +301,16 @@ object ExportInterpreter {
           conditions += ExportCondition(c, "equals", if (c == ExportColumn.DN) tok[i + 1] else v)
           used += i; used += i + 1
         }
+      }
+    }
+    // "tournée 4yk0fp28", "contrat 1255067": a code written right after a column name is a filter on that column (contains), never lost
+    for (i in tok.indices) {
+      val c = colOf(tok[i]) ?: continue
+      if (c !in CODE_COLUMNS || i in used || i + 1 >= tok.size || (i + 1) in used) continue
+      val v = original.getOrNull(i + 1) ?: continue
+      if (v.length >= 3 && v.any { it.isDigit() } && v.all { it.code < 0x250 && it.isLetterOrDigit() } && colOf(tok[i + 1]) == null && tok[i + 1] !in STOP) {
+        conditions += ExportCondition(c, "contains", v)
+        used += i; used += i + 1
       }
     }
     // a DN written first: "15 DN" is not supported on purpose (never guess)

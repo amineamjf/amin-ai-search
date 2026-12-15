@@ -178,6 +178,7 @@ class ExportPlan(
       when (c.op) {
         "empty" -> Condition(r, CondOp.EMPTY)
         "not_empty" -> Condition(r, CondOp.NOT_EMPTY)
+        "contains" -> Condition(r, CondOp.CONTAINS, c.value.orEmpty())
         else -> Condition(r, CondOp.EQUALS, c.value.orEmpty())
       }
     }
