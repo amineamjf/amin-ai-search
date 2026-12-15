@@ -333,4 +333,5 @@
   <string name="not_recorded">Not recorded</string>
   <string name="card_saved">Picture saved in the gallery (Pictures/Amin AI) and copied</string>
   <string name="card_copied">Picture copied</string>
+  <string name="export_needs_rows">This request names no rows, so it would export the whole database. Attach your file with the paperclip, or say which rows (a commune, a brand, without phone...).</string>
 </resources>

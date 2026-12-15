@@ -263,6 +263,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
     // Only the message right after an export can be a follow-up ("now only Zirara", "add the address"), never a later question.
     val spec = ExportInterpreter.understand(q, current)
+    // An export that names no rows at all would be the whole database (tens of thousands of lines, nothing chosen): never done
+    // silently. The person is told to attach a file or name the rows.
+    if (spec != null && spec.kind == "export" && current == null && spec.conditions.isEmpty() && spec.groupBy == null &&
+      spec.duplicateColumn == null && spec.splitSheetsBy == null) {
+      updateChat(id) { it.copy(loading = false, failed = true, problem = R.string.export_needs_rows) }
+      return
+    }
     if (spec != null) {
       if (current != null && current != spec) exportHistory.addLast(current)
       if (spec.kind != "export" && (current == null || current.kind == "export")) attachedRows = null

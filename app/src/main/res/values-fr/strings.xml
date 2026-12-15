@@ -330,4 +330,5 @@
   <string name="not_recorded">Non renseigné</string>
   <string name="card_saved">Image enregistrée dans la galerie (Pictures/Amin AI) et copiée</string>
   <string name="card_copied">Image copiée</string>
+  <string name="export_needs_rows">Cette demande ne précise aucune ligne : elle exporterait toute la base. Joignez votre fichier avec le trombone, ou précisez les lignes (commune, marque, sans téléphone...).</string>
 </resources>

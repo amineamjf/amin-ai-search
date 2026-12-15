@@ -330,4 +330,5 @@
   <string name="not_recorded">غير مسجل</string>
   <string name="card_saved">حُفظت الصورة في المعرض (Pictures/Amin AI) ونُسخت للّصق</string>
   <string name="card_copied">نُسخت الصورة</string>
+  <string name="export_needs_rows">هذا الطلب لا يحدد أي أسطر، فسيُصدّر قاعدة البيانات كلها. أرفق ملفك بالمشبك ثم اكتب طلبك، أو حدّد الأسطر (جماعة، ماركة، بلا هاتف...).</string>
 </resources>
