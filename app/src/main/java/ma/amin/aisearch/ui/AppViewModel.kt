@@ -229,7 +229,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
     viewModelScope.launch {
       val refined = runCatching {
-        AttachmentRequest.followUp(q, repository.headers(), ma.amin.aisearch.core.data.ColumnView.current, file)
+        val headers = repository.headers()
+        val view = ma.amin.aisearch.core.data.ColumnView.current
+        AttachmentRequest.followUp(q, headers, view, file) ?: run {
+          // Whatever the person writes next while a file is waiting is about THAT file, never "the whole database": unless the
+          // words name rows of their own (a place, a count, duplicates, a split), the message is a request on the file.
+          val own = ExportInterpreter.understand(q, null)
+          val aboutDatabase = own != null && own.kind == "export" &&
+            (own.conditions.isNotEmpty() || own.groupBy != null || own.duplicateColumn != null || own.splitSheetsBy != null)
+          if (aboutDatabase) null
+          else AttachmentRequest.spec(q, emptyList(), headers, view, file.kind == "complete_attached_file")
+            .copy(kind = file.kind, key = file.key, keep = file.keep, correct = file.correct || q.contains("صحح"))
+        }
       }.getOrNull()
       if (refined == null) {
         answerText(id, q)
