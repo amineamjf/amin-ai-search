@@ -265,6 +265,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val spec = ExportInterpreter.understand(q, current)
     // An export that names no rows at all would be the whole database (tens of thousands of lines, nothing chosen): never done
     // silently. The person is told to attach a file or name the rows.
+    // Numbers typed in the request itself ("a file for these meters: A, B, C"): looked up exactly like an attached file's numbers.
+    if (spec != null && spec.kind == "export" && spec.conditions.isEmpty() && spec.groupBy == null && spec.duplicateColumn == null) {
+      val typed = ma.amin.aisearch.core.data.TypedNumbers.extract(q)
+      if (typed.isNotEmpty()) {
+        val fileSpec = AttachmentRequest.spec(q, emptyList(), repository.headers(), ma.amin.aisearch.core.data.ColumnView.current, false)
+        attachedRows = ma.amin.aisearch.core.data.TypedNumbers.asRows(typed)
+        lastExport = fileSpec
+        exportHistory.clear()
+        startExport(id, fileSpec, undone = false)
+        return
+      }
+    }
     if (spec != null && spec.kind == "export" && current == null && spec.conditions.isEmpty() && spec.groupBy == null &&
       spec.duplicateColumn == null && spec.splitSheetsBy == null) {
       updateChat(id) { it.copy(loading = false, failed = true, problem = R.string.export_needs_rows) }
