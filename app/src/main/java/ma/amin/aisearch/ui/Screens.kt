@@ -813,14 +813,6 @@ fun FilesScreen(vm: AppViewModel, state: UiState, imports: ma.amin.aisearch.data
         }
       }
     }
-    if (state.columns.isNotEmpty()) item {
-      Text(stringResource(R.string.columns_found), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-      @OptIn(ExperimentalLayoutApi::class)
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (c in state.columns) AssistChip(onClick = {}, label = { val shown = LocalColumns.current.view.show(c.name)
-          Text(if (c.field != null) "$shown ✓" else shown) })
-      }
-    }
   }
   deleting?.let { f ->
     AlertDialog(

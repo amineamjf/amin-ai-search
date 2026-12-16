@@ -142,7 +142,14 @@ object ExportInterpreter {
   }
 
   private fun inSet(t: String, set: Set<String>) = forms(t).any { it in set }
-  private fun colOf(t: String): ExportColumn? = COLUMN_WORDS.firstOrNull { inSet(t, it.second) }?.first
+  /** The word is one of the built-in words for a column, or the person's own name for a column of their files ("taught" in the settings). */
+  private fun colOf(t: String): ExportColumn? = COLUMN_WORDS.firstOrNull { inSet(t, it.second) }?.first ?: taughtColumn(t)
+
+  private fun taughtColumn(t: String): ExportColumn? {
+    if (t.length < 2) return null
+    val header = ColumnView.current.names.entries.firstOrNull { (_, name) -> name.isNotBlank() && MeterText.key(name) == MeterText.key(t) }?.key ?: return null
+    return ExportPlanner.HEADERS.entries.firstOrNull { header in it.value }?.key
+  }
   private fun isNumber(t: String) = t.isNotEmpty() && t.all { it in '0'..'9' }
 
   private val COMPLETE_VERBS = setOf(
