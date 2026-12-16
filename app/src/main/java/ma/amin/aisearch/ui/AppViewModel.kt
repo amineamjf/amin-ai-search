@@ -269,11 +269,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     if (spec != null && spec.kind == "export" && spec.conditions.isEmpty() && spec.groupBy == null && spec.duplicateColumn == null) {
       val typed = ma.amin.aisearch.core.data.TypedNumbers.extract(q)
       if (typed.isNotEmpty()) {
-        val fileSpec = AttachmentRequest.spec(q, emptyList(), repository.headers(), ma.amin.aisearch.core.data.ColumnView.current, false)
         attachedRows = ma.amin.aisearch.core.data.TypedNumbers.asRows(typed)
-        lastExport = fileSpec
         exportHistory.clear()
-        startExport(id, fileSpec, undone = false)
+        viewModelScope.launch {
+          try {
+            val fileSpec = AttachmentRequest.spec(q, emptyList(), repository.headers(), ma.amin.aisearch.core.data.ColumnView.current, false)
+            lastExport = fileSpec
+            startExport(id, fileSpec, undone = false)
+          } catch (c: CancellationException) {
+            throw c
+          } catch (t: Throwable) {
+            updateChat(id) { it.copy(loading = false, failed = true) }
+          }
+        }
         return
       }
     }
